@@ -1078,3 +1078,48 @@ Q45–Q47. Q34 (opening bank balance) matters for "Check against your bank".
 - FIRST next session: real jobs 14 and 108 no longer import into the private demo, because their quotes total below £0 and quotes below £0 are now blocked. Import them as customer credits (Joe's decision) instead of below-£0 quotes, and check the demo again.
 - Phone nits: the tab bar still clips the last line on a few scrolling pages; bank line titles and some invoice names get cut off; a bank line says "No payment in the app matches" even when Record Payment lists an invoice for the same amount (make the match suggestion and the message agree).
 - Q34 answered (18 Nov): Joe gave his LSE bank balance as at 18 Nov 2026. The figure is private, in /workspace/lse-private-data/opening-balance.json (never in git). Next session: load it as the private demo's opening balance (dated 18 Nov 2026) so "Check against your bank" lines up. Note that the account is labelled "Personal" in his banking app but is the one he uses for LSE.
+
+## Session 7, Wed 25 Nov 2026 (morning, usage 92.7% → ~93.6% at stop)
+
+Done:
+
+- **Jobs 14 and 108 import again (private demo)** as customer credits, without a below-£0 quote:
+  the private import script (outside the repo) now makes a plain job, adds its plus lines as job
+  materials, invoices the job, sets the invoice lines to Joe's lines (minus lines are allowed on
+  invoices) and approves it, which issues it as a customer credit (CN-0001, CN-0002). Checked
+  in the built file: jobs 14, 79, 108, 110 and 111 all import, and no records fail to load (0 demo warnings).
+  No app code change was needed.
+- **Private opening bank balance** (Q34) loaded into the private demo only, from
+  `/workspace/lse-private-data/opening-balance.json`, dated 18 Nov 2026 (`PUT /business/opening`
+  at build time). The figure is not in git or any public build.
+- **Phone nits** (d05f22e): a money-in bank line with no matching payment now names the sent
+  invoice that's owed exactly that amount ("No payment recorded yet, but INV-… (Customer) is owed
+  exactly this. Tap Record Payment to record it."), so it matches what Record Payment lists first.
+  Long bank line descriptions and the invoice/bill names in the Record Payment / Pay Bill sheets
+  now wrap in full, and on phones (≤600px) every list row title gets two lines instead of being cut short
+  (global `.row__title` rule). New e2e test checks the hint and sheet agree (mobile + desktop).
+- **Tab bar clipping**: couldn't reproduce. Scripted check at 390×664 (mobile emulation) over 26
+  pages (lists, details, Business, Reports, Settings): the last line always ends above the tab bar.
+  Probably iPhone Safari only (toolbar or safe area). Needs a screenshot from Joe of the page.
+- Box was refreshed: reinstalled node_modules; fixed `.devdb` (permissions, and empty Postgres
+  directories had been lost).
+- Private demo rebuilt with real jobs (with the Xero-style overview) and zipped:
+  `/workspace/lse-demo-local/LSE Trade App demo.zip`. Smoke and session checks all pass.
+
+Tests: web unit 63, e2e 86 passed + 1 skipped (was 84; the new bank hint test runs on mobile and desktop). API/shared not
+re-run (no API/shared code changed).
+
+Next:
+
+1. Refunds (when Joe says go).
+2. Tab bar clipping: get the page name or a screenshot from Joe's iPhone.
+3. Open answers: Q33, Q35, Q38, Q45–Q47, and Q48–Q49 below.
+
+Open questions:
+
+- Q48. Opening balance: the app adds payments recorded in the app to the opening balance even if
+  they're dated before it (18 Nov). In Xero, the opening balance is the balance on the start date,
+  and only later transactions are added to it. Should payments dated before the opening date be
+  left out of Bank and Cash? The private demo has none, so it isn't affected yet.
+- Q49. The phone change gives every list row title up to two lines. Is that fine everywhere, or
+  should some lists stay on one line?
