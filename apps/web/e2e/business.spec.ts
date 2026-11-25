@@ -189,6 +189,54 @@ test('bank statement: record a customer payment from money in', async ({ page })
   await expect(page.getByRole('list', { name: 'Bank lines' })).toContainText(`FP PAYIN ${stamp}`);
 });
 
+test('bank statement: money in the same as an owed invoice says so (agrees with Record Payment)', async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Guernsey' }).format(
+    new Date(),
+  );
+  const [y, m, d] = today.split('-');
+  await page.goto('/business/bank');
+  const owed = (await (await page.request.get('/api/invoices?filter=outstanding')).json()) as {
+    status: string;
+    number: string;
+    balancePence: number;
+  }[];
+  const inv = owed.find(
+    (i) => (i.status === 'sent' || i.status === 'part_paid') && i.balancePence > 0,
+  );
+  test.skip(!inv, 'needs a sent invoice with money owed');
+  const amount = (inv!.balancePence / 100).toFixed(2);
+  await page.getByLabel('Bank statement CSV file').setInputFiles({
+    name: 'same.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`Date,Description,Amount\n${d}/${m}/${y},FP SAME ${stamp},${amount}\n`),
+  });
+  const line = page
+    .getByRole('list', { name: 'Bank lines' })
+    .getByRole('listitem')
+    .filter({
+      hasText: `FP SAME ${stamp}`,
+    });
+  await expect(line).toContainText(`${inv!.number}`);
+  await expect(line).toContainText('is owed exactly this. Tap Record Payment to record it.');
+  await page.getByRole('button', { name: `Record FP SAME ${stamp} as a customer payment` }).click();
+  const sheet = page.getByRole('dialog', { name: 'Record Payment' });
+  await expect(
+    sheet.getByRole('list', { name: 'Invoices to pay' }).getByRole('listitem').first(),
+  ).toContainText('Same amount');
+  await sheet
+    .getByRole('button', { name: 'Close' })
+    .or(sheet.getByRole('button', { name: 'Cancel' }))
+    .first()
+    .click();
+  await page
+    .getByRole('button', { name: `Ignore FP SAME ${stamp}` })
+    .click()
+    .catch(() => {});
+});
+
 test('bank statement: pay a supplier bill from money out', async ({ page }) => {
   const stamp = Date.now();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Guernsey' }).format(

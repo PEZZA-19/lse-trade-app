@@ -39,10 +39,24 @@ type Tab = 'unmatched' | 'matched' | 'ignored';
  * what the app recorded (customer payments, supplier payments, expenses). Matching checks the app
  * against the bank; it never changes the books.
  */
+/** Long bank descriptions and customer names wrap on a phone instead of being cut off. */
+const WRAP = {
+  display: 'block',
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+  WebkitLineClamp: 'unset',
+} as const;
+
 export function BankScreen() {
   const canEdit = canSee(useAccess(), 'financials');
   const [tab, setTab] = useState<Tab>('unmatched');
   const lines = useBankLines(tab);
+  // Same list Record Payment offers, so the line's hint and the sheet agree (phone nit, 18 Nov).
+  const outstanding = useInvoices('outstanding', canEdit && tab === 'unmatched');
+  const sameAmountInvoice = (pence: number) =>
+    (outstanding.data ?? []).find(
+      (i) => (i.status === 'sent' || i.status === 'part_paid') && i.balancePence === pence,
+    );
   const everything = useBankLines('all');
   const books = useBusiness();
   const rec = everything.data && books.data ? reconcileBank(everything.data, books.data) : null;
@@ -222,6 +236,7 @@ export function BankScreen() {
                 onExpense={setExpenseFor}
                 onPayment={setPaymentFor}
                 onBill={setBillFor}
+                sameAmount={l.amountPence > 0 ? sameAmountInvoice(l.amountPence) : undefined}
               />
             ))}
           </List>
@@ -244,6 +259,7 @@ function BankLine({
   onExpense,
   onPayment,
   onBill,
+  sameAmount,
 }: {
   l: BankTransactionDto;
   canEdit: boolean;
@@ -252,6 +268,8 @@ function BankLine({
   /** Anyone with Accounts access (Joe, 18 Nov 11:34). */
   onPayment?: (l: BankTransactionDto) => void;
   onBill?: (l: BankTransactionDto) => void;
+  /** A sent invoice owed exactly this amount (what Record Payment lists first). */
+  sameAmount?: { number: string | null; customerName: string };
   run: (a: Parameters<ReturnType<typeof useBankLineAction>['mutate']>[0], done: string) => void;
 }) {
   const inn = l.amountPence > 0;
@@ -259,7 +277,9 @@ function BankLine({
     <li>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <span className="row__main">
-          <span className="row__title">{l.description}</span>
+          <span className="row__title" style={WRAP}>
+            {l.description}
+          </span>
           <span className="row__sub">
             {shortDate(l.date)}
             {l.reference ? ` · ${l.reference}` : ''}
@@ -294,9 +314,11 @@ function BankLine({
           {canEdit && l.status === 'unmatched' && l.suggestions.length === 0 && (
             <span className="row__sub" style={{ whiteSpace: 'normal' }}>
               {inn
-                ? onPayment
-                  ? 'No payment in the app matches. Tap Record Payment to pick the invoice it pays.'
-                  : 'No payment in the app matches. Ask the owner to record it on its invoice, then it’ll be suggested.'
+                ? onPayment && sameAmount
+                  ? `No payment recorded yet, but ${sameAmount.number ?? 'an invoice'} (${sameAmount.customerName}) is owed exactly this. Tap Record Payment to record it.`
+                  : onPayment
+                    ? 'No payment in the app matches. Tap Record Payment to pick the invoice it pays.'
+                    : 'No payment in the app matches. Ask the owner to record it on its invoice, then it’ll be suggested.'
                 : onBill
                   ? 'Nothing in the app matches. Add it as an expense, or Pay Bill if it paid a supplier bill.'
                   : 'Nothing in the app matches. Add it as an expense, or ask the owner to record the supplier bill payment.'}
@@ -441,7 +463,7 @@ function PaymentFromBankSheet({
                     aria-label={`${i.number} ${i.customerName}`}
                   />
                   <span className="row__main">
-                    <span className="row__title">
+                    <span className="row__title" style={WRAP}>
                       {i.number} · {i.customerName}
                     </span>
                     <span className="row__sub">
@@ -531,7 +553,7 @@ function BillPaymentFromBankSheet({
                     aria-label={`${b.supplierName} ${b.reference}`}
                   />
                   <span className="row__main">
-                    <span className="row__title">
+                    <span className="row__title" style={WRAP}>
                       {b.supplierName} · {b.reference}
                     </span>
                     <span className="row__sub">

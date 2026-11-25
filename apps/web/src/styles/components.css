@@ -374,6 +374,17 @@ button.row:active {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Phones: long titles (invoice and customer names, bank lines) get two lines, not one cut short. */
+@media (max-width: 600px) {
+  .row__title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .row__sub {
   display: block;
   margin-top: 2px;
