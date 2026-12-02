@@ -16,6 +16,7 @@ import { QuoteScreen } from './screens/QuoteScreen';
 import { QuotesScreen } from './screens/QuotesScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SignInScreen, VerifyScreen } from './screens/SignInScreen';
+import { MyTimeScreen } from './screens/MyTimeScreen';
 import { SyncScreen } from './screens/SyncScreen';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { InvoiceScreen } from './screens/invoices/InvoiceScreen';
@@ -73,6 +74,7 @@ export function App() {
           <Route path="customers/:id" element={<CustomerScreen />} />
           <Route path="settings" element={<SettingsScreen />} />
           <Route path="sync" element={<SyncScreen />} />
+          <Route path="my-time" element={<MyTimeScreen />} />
           <Route path="calendar" element={<CalendarScreen />} />
           <Route path="invoices" element={<InvoicesScreen />} />
           <Route path="invoices/:id" element={<InvoiceScreen />} />

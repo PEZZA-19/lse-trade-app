@@ -4,6 +4,7 @@ import {
   signedLineTotal,
   type JobNoteDto,
   type JobPhotoDto,
+  type MyTimeEntryDto,
   type jobLineCreate,
   type jobLineUpdate,
   type jobNoteCreate,
@@ -296,6 +297,41 @@ export async function addNote(
            VALUES (${auth.tenantId}, ${jobId}, ${auth.userId}, ${input.body})`;
   await audit(tx, auth, 'note_add', 'job', jobId, {});
   return listNotes(tx, jobId);
+}
+
+/** The signed-in person's own time between two moments, oldest first (no money). */
+export async function listMyTime(
+  tx: Tx,
+  auth: Auth,
+  range: { from: string; to: string },
+): Promise<MyTimeEntryDto[]> {
+  const rows = await tx<
+    {
+      id: string;
+      jobId: string;
+      jobNumber: string;
+      jobTitle: string;
+      customerName: string;
+      startedAt: Date;
+      endedAt: Date;
+      source: 'timer' | 'manual';
+      note: string | null;
+    }[]
+  >`
+    SELECT t.id, t.job_id, j.number AS job_number, j.title AS job_title,
+           c.name AS customer_name, t.started_at, t.ended_at, t.source, t.note
+      FROM timesheets t
+      JOIN jobs j ON j.id = t.job_id
+      JOIN customers c ON c.id = j.customer_id
+     WHERE t.user_id = ${auth.userId}
+       AND t.started_at < ${range.to} AND t.ended_at > ${range.from}
+     ORDER BY t.started_at, t.id`;
+  return rows.map((r) => ({
+    ...r,
+    startedAt: r.startedAt.toISOString(),
+    endedAt: r.endedAt.toISOString(),
+    minutes: Math.round((+r.endedAt - +r.startedAt) / 60_000),
+  }));
 }
 
 /** Only the person who wrote a note may change its words (the owner may delete any). */

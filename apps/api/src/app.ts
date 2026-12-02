@@ -620,6 +620,11 @@ export function createApp(deps: AppDeps) {
     });
     return c.json(await c.var.tx((tx) => schedule.listAppointments(tx, range)));
   });
+  /** My own time (everyone, subcontractors too): the "My Time" week. No money. */
+  app.get('/api/my-time', async (c) => {
+    const range = parse(appointmentRange, { from: c.req.query('from'), to: c.req.query('to') });
+    return c.json(await c.var.tx((tx) => jobDetail.listMyTime(tx, c.var.auth, range)));
+  });
   app.patch('/api/appointments/:id', async (c) => {
     const id = uuidParam(c);
     const input = parse(appointmentUpdate, await jsonBody(c.req));

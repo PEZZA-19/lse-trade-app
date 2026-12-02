@@ -2,6 +2,7 @@ import { canSee, formatPence } from '@lse/shared';
 import { useInvoices } from '../api/billing';
 import {
   IconCalendar,
+  IconClock,
   IconBox,
   IconCustomers,
   IconInvoice,
@@ -151,6 +152,14 @@ export function MoreScreen() {
         <List label="More">
           <li>
             <LinkRow to="/customers" lead={icon(IconCustomers)} title="Customers" />
+          </li>
+          <li>
+            <LinkRow
+              to="/my-time"
+              lead={icon(IconClock)}
+              title="My Time"
+              sub="Your hours, week by week"
+            />
           </li>
           <li>
             <LinkRow

@@ -265,3 +265,42 @@ describe('correcting a note', () => {
     expect(empty.status).toBe(422);
   });
 });
+
+describe('my time', () => {
+  it('lists only my own entries in the range, with minutes and no money', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const job = (await c.req('POST', '/api/jobs', { customerId: cust.id, title: 'Time' })).body;
+    const sub = await member(c, 'subcontractor');
+    await c.req('POST', `/api/jobs/${job.id}/assignees`, { userId: sub.id });
+    const s = await sub.client();
+    const at = (h: number) => new Date(Date.UTC(2026, 10, 3, h)).toISOString();
+    const mine = await s.req('POST', `/api/jobs/${job.id}/timesheets`, {
+      startedAt: at(9),
+      endedAt: at(11),
+      note: 'First fix',
+    });
+    expect(mine.status, JSON.stringify(mine.body)).toBe(201);
+    await c.req('POST', `/api/jobs/${job.id}/timesheets`, { startedAt: at(9), endedAt: at(10) });
+    const r = await s.req(
+      'GET',
+      `/api/my-time?from=${encodeURIComponent(at(0))}&to=${encodeURIComponent(at(23))}`,
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toHaveLength(1);
+    expect(r.body[0]).toMatchObject({
+      jobId: job.id,
+      jobTitle: 'Time',
+      minutes: 120,
+      note: 'First fix',
+      source: 'manual',
+    });
+    expect(JSON.stringify(r.body)).not.toMatch(/Pence/);
+    const outside = await s.req(
+      'GET',
+      `/api/my-time?from=${encodeURIComponent(at(12))}&to=${encodeURIComponent(at(23))}`,
+    );
+    expect(outside.body).toHaveLength(0);
+    expect((await s.req('GET', '/api/my-time?from=x&to=y')).status).toBe(422);
+  });
+});

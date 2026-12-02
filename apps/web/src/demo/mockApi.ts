@@ -1294,6 +1294,30 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
     const j = getJob(t.jobId);
     return { jobId: j.id, jobNumber: j.number, jobTitle: j.title, startedAt: t.startedAt };
   }
+  if (a === 'my-time' && method === 'GET') {
+    // The demo's one person is the owner: all the demo time is theirs.
+    const r = parse(appointmentRange, { from: query.get('from'), to: query.get('to') });
+    const from = new Date(r.from).toISOString();
+    const to = new Date(r.to).toISOString();
+    return db!.timesheets
+      .filter((t) => t.startedAt < to && t.endedAt > from)
+      .sort((x, y) => x.startedAt.localeCompare(y.startedAt))
+      .map((t) => {
+        const j = db!.jobs.find((x) => x.id === t.jobId);
+        return {
+          id: t.id,
+          jobId: t.jobId,
+          jobNumber: j?.number ?? '',
+          jobTitle: j?.title ?? '',
+          customerName: j ? customerName(j.customerId) : '',
+          startedAt: t.startedAt,
+          endedAt: t.endedAt,
+          minutes: Math.round((+new Date(t.endedAt) - +new Date(t.startedAt)) / 60_000),
+          source: t.source ?? 'timer',
+          note: t.note ?? null,
+        };
+      });
+  }
   if (a === 'appointments' && method === 'GET' && !id) {
     const r = parse(appointmentRange, { from: query.get('from'), to: query.get('to') });
     return db!.appointments

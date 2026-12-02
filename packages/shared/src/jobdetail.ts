@@ -233,3 +233,17 @@ export const formatPercentBp = (bp: number) =>
           .replace(/0$/, '')}`
       : ''
   }`;
+
+/** One of my own timesheet entries, for the "My Time" week view (no money in it). */
+export interface MyTimeEntryDto {
+  id: string;
+  jobId: string;
+  jobNumber: string;
+  jobTitle: string;
+  customerName: string;
+  startedAt: string;
+  endedAt: string;
+  minutes: number;
+  source: 'timer' | 'manual';
+  note: string | null;
+}
