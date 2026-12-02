@@ -18,6 +18,7 @@ import { TimeSection } from './job/TimeSection';
 import { MaterialsSection } from './job/MaterialsSection';
 import { NotesSection } from './job/NotesSection';
 import { TasksSection } from './job/TasksSection';
+import { useTasks } from '../api/jobDetail';
 import { PhotosSection } from './job/PhotosSection';
 import { NewJobSheet } from './sheets/NewJobSheet';
 import { EditJobSheet, PLACE_LABEL as PLACE } from './job/EditJobSheet';
@@ -74,6 +75,7 @@ export function JobScreen() {
   // its sites, and a site changed offline shows its address from here.
   const customer = useCustomer(job.data?.customerId ?? '');
   const siteEdited = !!edit && 'siteId' in edit.changes;
+  const tasks = useTasks(id);
 
   if (job.isPending)
     return (
@@ -464,6 +466,7 @@ export function JobScreen() {
           title: j.title,
           description: j.description ?? null,
           placeOfWork: j.placeOfWork,
+          checklist: (tasks.data ?? []).map((t) => t.text),
         }}
       />
       {editing && <EditJobSheet job={j} onClose={() => setEditing(false)} />}

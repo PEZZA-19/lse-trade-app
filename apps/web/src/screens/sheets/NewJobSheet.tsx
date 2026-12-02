@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { usePendingCustomers } from '../../offline';
 import { ApiError } from '../../api/client';
 import { useCreateJob, useCustomer, useCustomers } from '../../api/hooks';
+import { useAddTasks } from '../../api/jobDetail';
 import { QUEUED_TOAST } from '../../components/PendingCreates';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
@@ -24,6 +25,8 @@ export interface JobRepeat {
   title: string;
   description: string | null;
   placeOfWork: (typeof PLACES_OF_WORK)[number];
+  /** The earlier job's checklist, copied over unticked. */
+  checklist?: string[];
 }
 
 type Props = { open: boolean; onClose: () => void; customerId?: string; repeat?: JobRepeat };
@@ -50,6 +53,7 @@ function NewJobSheetInner(props: Props) {
   const waitingPick = waiting.find((p) => p.ref === customerId);
   const customer = useCustomer(waitingPick ? '' : customerId);
   const create = useCreateJob();
+  const addTasks = useAddTasks();
   const navigate = useNavigate();
   const toast = useToast();
   const fields = create.error instanceof ApiError ? create.error.fields : {};
@@ -78,16 +82,29 @@ function NewJobSheetInner(props: Props) {
             : undefined,
       },
       {
-        onSuccess: (r) => {
+        onSuccess: async (r) => {
           close();
           if (r.status === 'queued') {
             toast.show(QUEUED_TOAST('job'));
             navigate('/jobs');
             return;
           }
+          const checklist = repeat?.checklist ?? [];
+          let copied = false;
+          if (checklist.length) {
+            try {
+              const added = await addTasks.mutateAsync({
+                job: { id: r.record.id, number: r.record.number },
+                text: checklist.join('\n'),
+              });
+              copied = !added.queued;
+            } catch {
+              /* the job is made; the checklist can be added by hand */
+            }
+          }
           toast.show(
             repeat
-              ? `Job ${r.record.number} created from ${repeat.fromNumber}`
+              ? `Job ${r.record.number} created from ${repeat.fromNumber}${copied ? ', with its checklist' : ''}`
               : `Job ${r.record.number} created`,
           );
           navigate(`/jobs/${r.record.id}`);
