@@ -1,13 +1,21 @@
-import { canSee, formatPence } from '@lse/shared';
+import {
+  canSee,
+  formatPence,
+  type CustomerDto,
+  type InvoiceSummaryDto,
+  type JobSummaryDto,
+  type QuoteSummaryDto,
+} from '@lse/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useInvoices } from '../api/billing';
 import { useAccess, useCustomers, useJobs, useQuotes } from '../api/hooks';
-import { ApiError } from '../api/client';
+import { useOnline } from '../components/OfflineBanner';
 import { IconSearch } from '../components/icons';
 import { StagePill } from '../components/Stage';
 import { EmptyState, LinkRow, List, ListSkeleton, Pill, Section } from '../components/ui';
 import { INVOICE_STATUS, QUOTE_STATUS } from '../lib/status';
-import { matchInvoices } from '../lib/search';
+import { matchCached, matchInvoices } from '../lib/search';
 
 const SHOW = 5;
 
@@ -24,32 +32,66 @@ export function SearchResults({ q }: { q: string }) {
   const quotes = useQuotes(undefined, q, quotesOk);
   const invoices = useInvoices('all', moneyOk);
   const enc = encodeURIComponent(q);
+  const offline = !useOnline();
+  const qc = useQueryClient();
+  // With no signal: search what's already on this phone (every list and search seen before).
+  const cached = (key: string) => qc.getQueriesData({ queryKey: [key] }).map(([, d]) => d);
 
   const parts = [customers, jobs, ...(quotesOk ? [quotes] : []), ...(moneyOk ? [invoices] : [])];
-  if (parts.some((p) => p.isPending)) return <ListSkeleton rows={4} />;
-  const offline = parts.some((p) => p.error instanceof ApiError && p.error.status === 0);
+  if (!offline && parts.some((p) => p.isPending)) return <ListSkeleton rows={4} />;
 
-  const cs = customers.data?.items ?? [];
-  const js = jobs.data?.items ?? [];
-  const qs = quotesOk ? (quotes.data?.items ?? []) : [];
-  const is = moneyOk ? matchInvoices(invoices.data ?? [], q, SHOW) : [];
+  const cs = offline
+    ? matchCached<CustomerDto>(cached('customers'), q, (c) => [c.name, c.phone, c.email], 50)
+    : (customers.data?.items ?? []);
+  const js = offline
+    ? matchCached<JobSummaryDto>(
+        cached('jobs'),
+        q,
+        (j) => [j.number, j.title, j.customerName, j.siteAddress],
+        50,
+      )
+    : (jobs.data?.items ?? []);
+  const qs = !quotesOk
+    ? []
+    : offline
+      ? matchCached<QuoteSummaryDto>(
+          cached('quotes'),
+          q,
+          (x) => [x.displayNumber, x.title, x.customerName],
+          50,
+        )
+      : (quotes.data?.items ?? []);
+  const is = !moneyOk
+    ? []
+    : offline
+      ? matchCached<InvoiceSummaryDto>(
+          cached('invoices'),
+          q,
+          (i) => [i.number, i.jobNumber, i.jobTitle, i.customerName],
+          SHOW,
+        )
+      : matchInvoices(invoices.data ?? [], q, SHOW);
+  const total = (online: number | undefined, list: unknown[]) =>
+    offline ? list.length : (online ?? list.length);
   const found = cs.length + js.length + qs.length + is.length;
 
   if (found === 0)
     return (
       <EmptyState
         icon={<IconSearch />}
-        title={offline ? 'Search needs signal' : `Nothing found for “${q}”`}
+        title={`Nothing found for “${q}”`}
         message={
           offline
-            ? 'You’re offline. Searches you’ve done before still work; try again when you’re back online for anything else.'
+            ? 'You’re offline, so this only searched what’s already on this phone. Try again when you’re back online.'
             : 'Try part of a name, an address, a job or quote number.'
         }
       />
     );
 
+  // Offline, every match on the phone is listed (the full lists need signal).
+  const cap = offline ? 50 : SHOW;
   const more = (n: number, to: string, what: string) =>
-    n > SHOW ? (
+    !offline && n > SHOW ? (
       <li>
         <Link className="row row__link search-more" to={to}>
           See all {n} {what}
@@ -59,10 +101,15 @@ export function SearchResults({ q }: { q: string }) {
 
   return (
     <div aria-live="polite">
+      {offline && (
+        <p className="sheet-hint" data-testid="search-offline">
+          Offline: showing matches from what’s already on this phone.
+        </p>
+      )}
       {cs.length > 0 && (
         <Section header="Customers">
           <List label="Customers found">
-            {cs.slice(0, SHOW).map((c) => (
+            {cs.slice(0, cap).map((c) => (
               <li key={c.id}>
                 <LinkRow
                   to={`/customers/${c.id}`}
@@ -71,14 +118,14 @@ export function SearchResults({ q }: { q: string }) {
                 />
               </li>
             ))}
-            {more(customers.data?.total ?? 0, `/customers?q=${enc}`, 'customers')}
+            {more(total(customers.data?.total, cs), `/customers?q=${enc}`, 'customers')}
           </List>
         </Section>
       )}
       {js.length > 0 && (
         <Section header="Jobs">
           <List label="Jobs found">
-            {js.slice(0, SHOW).map((j) => (
+            {js.slice(0, cap).map((j) => (
               <li key={j.id}>
                 <LinkRow
                   to={`/jobs/${j.id}`}
@@ -88,14 +135,14 @@ export function SearchResults({ q }: { q: string }) {
                 />
               </li>
             ))}
-            {more(jobs.data?.total ?? 0, `/jobs?q=${enc}`, 'jobs')}
+            {more(total(jobs.data?.total, js), `/jobs?q=${enc}`, 'jobs')}
           </List>
         </Section>
       )}
       {qs.length > 0 && (
         <Section header="Quotes">
           <List label="Quotes found">
-            {qs.slice(0, SHOW).map((x) => (
+            {qs.slice(0, cap).map((x) => (
               <li key={x.id}>
                 <LinkRow
                   to={`/quotes/${x.id}`}
@@ -107,7 +154,7 @@ export function SearchResults({ q }: { q: string }) {
                 />
               </li>
             ))}
-            {more(quotes.data?.total ?? 0, `/quotes?q=${enc}`, 'quotes')}
+            {more(total(quotes.data?.total, qs), `/quotes?q=${enc}`, 'quotes')}
           </List>
         </Section>
       )}

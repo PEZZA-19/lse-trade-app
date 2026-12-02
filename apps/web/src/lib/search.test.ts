@@ -29,3 +29,17 @@ describe('search helpers', () => {
     expect(matchInvoices(list, '   ')).toEqual([]);
   });
 });
+
+describe('matchCached (search with no signal)', () => {
+  it('searches every cached page once, lists and pages alike', async () => {
+    const { matchCached } = await import('./search');
+    const a = { id: '1', title: 'Barn rewire', customerName: 'Demo Farm' };
+    const b = { id: '2', title: 'Shed lights', customerName: 'Hôtel' };
+    const pages = [{ items: [a, b], total: 2 }, { items: [a] }, [b], undefined, { nope: 1 }];
+    const text = (j: typeof a) => [j.title, j.customerName];
+    expect(matchCached(pages, 'barn', text)).toEqual([a]);
+    expect(matchCached(pages, 'hotel', text)).toEqual([b]);
+    expect(matchCached(pages, 'e', text)).toHaveLength(2);
+    expect(matchCached(pages, ' ', text)).toEqual([]);
+  });
+});

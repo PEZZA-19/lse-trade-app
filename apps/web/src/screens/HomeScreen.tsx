@@ -57,7 +57,7 @@ export function HomeScreen() {
       <SearchField
         value={search}
         onChange={setSearch}
-        placeholder={quotesOk ? 'Search customers, jobs, quotes…' : 'Search customers and jobs'}
+        placeholder="Search customers, jobs, addresses…"
       />
       {searching ? (
         <SearchResults q={q} />

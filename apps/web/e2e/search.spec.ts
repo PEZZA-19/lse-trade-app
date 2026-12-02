@@ -43,3 +43,32 @@ test('search from Today finds customers by site, jobs, quotes and invoices', asy
   await page.getByRole('list', { name: 'Customers found' }).getByText(`Findme ${stamp}`).click();
   await expect(page.getByRole('heading', { name: `Findme ${stamp}` })).toBeVisible();
 });
+
+test('search with no signal finds what is already on the phone', async ({ page, context }) => {
+  // Moving around inside the app (no reload) keeps what was loaded on the phone.
+  const go = (path: string) =>
+    page.evaluate((p) => {
+      history.pushState({}, '', p);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }, path);
+  await page.goto('/jobs');
+  await expect(page.getByText('Barn rewire and LED lighting').first()).toBeVisible();
+  await go('/customers');
+  await expect(page.getByText('Demo Farm Ltd').first()).toBeVisible();
+  await go('/home');
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await context.setOffline(true);
+  const box = page.getByRole('searchbox', { name: /Search customers, jobs/ });
+  await box.fill('barn rewire');
+  await expect(page.getByTestId('search-offline')).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Jobs found' }).getByText(/Barn rewire and LED lighting/),
+  ).toBeVisible();
+  await box.fill('demo farm');
+  await expect(
+    page.getByRole('list', { name: 'Customers found' }).getByText('Demo Farm Ltd'),
+  ).toBeVisible();
+  await box.fill('zzzz-not-here');
+  await expect(page.getByText(/only searched what’s already on this phone/)).toBeVisible();
+  await context.setOffline(false);
+});
