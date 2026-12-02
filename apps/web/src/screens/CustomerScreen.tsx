@@ -8,8 +8,9 @@ import {
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useCustomer, useMe } from '../api/hooks';
-import { usePendingEdits } from '../offline';
-import { SYNC_STATE_LABEL } from '../offline/overlay';
+import { usePendingEdits, useSync } from '../offline';
+import { overlayParts, SYNC_STATE_LABEL, type SyncState } from '../offline/overlay';
+import { PendingRow } from './job/PendingRow';
 import { IconCustomers, IconMail, IconPhone, IconPlusCircle } from '../components/icons';
 import {
   Button,
@@ -35,6 +36,7 @@ export function CustomerScreen() {
   const { id = '' } = useParams();
   const customer = useCustomer(id);
   const pending = usePendingEdits('customer').get(id);
+  const { ops } = useSync();
   const [sheet, setSheet] = useState<'quote' | 'job' | 'site' | 'contact' | 'edit' | null>(null);
   const [editSite, setEditSite] = useState<SiteDto | null>(null);
   const [editContact, setEditContact] = useState<ContactDto | null>(null);
@@ -64,8 +66,19 @@ export function CustomerScreen() {
   const c = pending
     ? ({ ...customer.data, ...pending.changes } as typeof customer.data)
     : customer.data;
+  // Sites and contacts added, changed or removed with no signal show here until they sync.
+  const sites = overlayParts(ops, c.sites, 'sites', c.id);
+  const contacts = overlayParts(ops, c.contacts, 'contacts', c.id);
   const siteName = (siteId: string | null) =>
     c.sites.find((s) => s.id === siteId)?.label ?? c.sites.find((s) => s.id === siteId)?.address;
+  const owner = { id: c.id, name: customer.data.name };
+  const waitingPill = (st: SyncState | undefined) =>
+    st ? (
+      <Pill tone={st === 'attention' ? 'red' : 'orange'}>
+        <span aria-hidden>{st === 'attention' ? 'Needs you' : 'Waiting'}</span>
+        <span className="visually-hidden">{SYNC_STATE_LABEL[st]}</span>
+      </Pill>
+    ) : undefined;
 
   return (
     <Page
@@ -162,28 +175,38 @@ export function CustomerScreen() {
 
       <Section header="Sites">
         <List>
-          {c.sites.map((s) => {
+          {sites.rows.map((s) => {
             const sub = [s.label ? s.address : null, s.notes].filter(Boolean).join(' · ');
             return (
               <li key={s.id}>
                 {canEdit ? (
                   <ButtonRow
                     onClick={() => setEditSite(s)}
-                    title={s.label ?? s.address}
+                    title={s.label || s.address}
                     sub={sub || undefined}
+                    meta={waitingPill(s.syncState)}
                     chevron
                   />
                 ) : (
                   <StaticRow>
                     <span className="row__main">
-                      <span className="row__title">{s.label ?? s.address}</span>
+                      <span className="row__title">{s.label || s.address}</span>
                       {sub && <span className="row__sub">{sub}</span>}
                     </span>
+                    {s.syncState && <span className="row__meta">{waitingPill(s.syncState)}</span>}
                   </StaticRow>
                 )}
               </li>
             );
           })}
+          {sites.adds.map((w) => (
+            <PendingRow
+              key={w.id}
+              title={String(w.changes.label || w.changes.address || 'New site')}
+              sub={w.changes.label ? String(w.changes.address ?? '') : undefined}
+              state={w.state}
+            />
+          ))}
           {canEdit && (
             <li>
               <ButtonRow
@@ -198,12 +221,17 @@ export function CustomerScreen() {
 
       <Section header="Contacts">
         <List>
-          {c.contacts.map((p) => {
+          {contacts.rows.map((p) => {
             const sub =
               [p.phone, p.email, p.siteId ? siteName(p.siteId) : null]
                 .filter(Boolean)
                 .join(' · ') || 'No details';
-            const meta = <Pill tone="grey">{CONTACT_ROLE_LABELS[p.role]}</Pill>;
+            const meta = (
+              <>
+                <Pill tone="grey">{CONTACT_ROLE_LABELS[p.role]}</Pill>
+                {p.syncState && <> {waitingPill(p.syncState)}</>}
+              </>
+            );
             return (
               <li key={p.id}>
                 {canEdit ? (
@@ -226,6 +254,14 @@ export function CustomerScreen() {
               </li>
             );
           })}
+          {contacts.adds.map((w) => (
+            <PendingRow
+              key={w.id}
+              title={String(w.changes.name ?? 'New contact')}
+              sub={[w.changes.phone, w.changes.email].filter(Boolean).join(' · ') || 'No details'}
+              state={w.state}
+            />
+          ))}
           {canEdit && (
             <li>
               <ButtonRow
@@ -277,21 +313,24 @@ export function CustomerScreen() {
       )}
 
       {sheet === 'edit' && <EditCustomerSheet customer={c} onClose={close} />}
-      {editSite && <EditSiteSheet site={editSite} onClose={() => setEditSite(null)} />}
+      {editSite && (
+        <EditSiteSheet site={editSite} customer={owner} onClose={() => setEditSite(null)} />
+      )}
       {editContact && (
         <EditContactSheet
           contact={editContact}
+          customer={owner}
           sites={c.sites}
           onClose={() => setEditContact(null)}
         />
       )}
       <NewQuoteSheet open={sheet === 'quote'} onClose={close} customerId={c.id} />
       <NewJobSheet open={sheet === 'job'} onClose={close} customerId={c.id} />
-      <AddSiteSheet open={sheet === 'site'} onClose={close} customerId={c.id} />
+      <AddSiteSheet open={sheet === 'site'} onClose={close} customer={owner} />
       <AddContactSheet
         open={sheet === 'contact'}
         onClose={close}
-        customerId={c.id}
+        customer={owner}
         sites={c.sites}
       />
     </Page>

@@ -8,12 +8,13 @@ import {
 } from '@lse/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, ApiError } from '../../api/client';
+import { ApiError } from '../../api/client';
 import { keys, usePricesVisible } from '../../api/hooks';
 import { NeedsAttentionError, saveCustomer, type SaveResult } from '../../offline';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, List, Section, SelectField, TextAreaField, TextField } from '../../components/ui';
+import { partToast, useCustomerPart } from './SiteContactSheets';
 
 /** Markup as entered (percent on top of cost, e.g. "25") ⇄ basis points of cost (12500). */
 export const markupToPercent = (bp: number | null) =>
@@ -36,19 +37,6 @@ export function changedFields<T extends Record<string, unknown>>(
   for (const k of Object.keys(after) as (keyof T)[])
     if (norm(after[k]) !== norm(before[k])) out[k] = after[k];
   return out;
-}
-
-function useCustomerChange<V>(customerId: string, fn: (v: V) => Promise<unknown>) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: fn,
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: keys.customer(customerId) });
-      void qc.invalidateQueries({ queryKey: ['customers'] });
-      void qc.invalidateQueries({ queryKey: ['jobs'] });
-      void qc.invalidateQueries({ queryKey: ['quotes'] });
-    },
-  });
 }
 
 const errorFooter = (m: { isError: boolean; error: unknown }) => {
@@ -200,21 +188,26 @@ export function EditCustomerSheet(props: { customer: CustomerDetailDto; onClose:
   );
 }
 
-export function EditSiteSheet(props: { site: SiteDto; onClose: () => void }) {
+export function EditSiteSheet(props: {
+  site: SiteDto;
+  customer: { id: string; name: string };
+  onClose: () => void;
+}) {
   const s = props.site;
   const toast = useToast();
   const [f, setF] = useState({ address: s.address, label: s.label ?? '', notes: s.notes ?? '' });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.value }));
-  const m = useCustomerChange(s.customerId, (patch: Record<string, unknown>) =>
-    api('PATCH', `/sites/${s.id}`, patch),
-  );
+  const m = useCustomerPart(props.customer);
   const patch = changedFields({ address: s.address, label: s.label, notes: s.notes }, f);
   const fields = m.error instanceof ApiError ? m.error.fields : {};
   const save = () => {
     if (!f.address.trim() || m.isPending) return;
     if (!Object.keys(patch).length) return props.onClose();
-    m.mutate(patch, { onSuccess: () => (toast.show('Site saved'), props.onClose()) });
+    m.mutate(
+      { method: 'PATCH', path: `/sites/${s.id}`, body: patch },
+      { onSuccess: (r) => (toast.show(partToast(r.queued, 'Site saved')), props.onClose()) },
+    );
   };
   return (
     <Sheet
@@ -263,6 +256,7 @@ export function EditSiteSheet(props: { site: SiteDto; onClose: () => void }) {
 
 export function EditContactSheet(props: {
   contact: ContactDto;
+  customer: { id: string; name: string };
   sites: SiteDto[];
   onClose: () => void;
 }) {
@@ -276,10 +270,8 @@ export function EditContactSheet(props: {
     email: p.email ?? '',
     siteId: p.siteId ?? '',
   });
-  const m = useCustomerChange(p.customerId, (patch: Record<string, unknown>) =>
-    api('PATCH', `/contacts/${p.id}`, patch),
-  );
-  const del = useCustomerChange(p.customerId, () => api('DELETE', `/contacts/${p.id}`));
+  const m = useCustomerPart(props.customer);
+  const del = useCustomerPart(props.customer);
   const patch: Record<string, unknown> = changedFields(
     { name: p.name, role: p.role, phone: p.phone, email: p.email, siteId: p.siteId },
     f,
@@ -289,7 +281,15 @@ export function EditContactSheet(props: {
   const save = () => {
     if (!f.name.trim() || m.isPending) return;
     if (!Object.keys(patch).length) return props.onClose();
-    m.mutate(patch, { onSuccess: () => (toast.show(`${f.name.trim()} saved`), props.onClose()) });
+    m.mutate(
+      { method: 'PATCH', path: `/contacts/${p.id}`, body: patch },
+      {
+        onSuccess: (r) => (
+          toast.show(partToast(r.queued, `${f.name.trim()} saved`)),
+          props.onClose()
+        ),
+      },
+    );
   };
 
   if (confirming)
@@ -316,9 +316,15 @@ export function EditContactSheet(props: {
             block
             loading={del.isPending}
             onClick={() =>
-              del.mutate(undefined, {
-                onSuccess: () => (toast.show(`${p.name} deleted`), props.onClose()),
-              })
+              del.mutate(
+                { method: 'DELETE', path: `/contacts/${p.id}` },
+                {
+                  onSuccess: (r) => (
+                    toast.show(partToast(r.queued, `${p.name} deleted`)),
+                    props.onClose()
+                  ),
+                },
+              )
             }
           >
             Delete {p.name}

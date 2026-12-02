@@ -407,7 +407,9 @@ export function createApp(deps: AppDeps) {
     const id = uuidParam(c);
     assertCanEditCustomers(c.var.auth);
     const input = parse(siteInput, await jsonBody(c.req));
-    return c.json(await c.var.tx((tx) => customers.addSite(tx, c.var.auth, id, input)), 201);
+    return createdOnce(c, `site:${id}:${JSON.stringify(input)}`, (tx) =>
+      customers.addSite(tx, c.var.auth, id, input),
+    );
   });
   app.patch('/api/sites/:id', async (c) => {
     const id = uuidParam(c);
@@ -420,7 +422,9 @@ export function createApp(deps: AppDeps) {
     const id = uuidParam(c);
     assertCanEditCustomers(c.var.auth);
     const input = parse(contactInput, await jsonBody(c.req));
-    return c.json(await c.var.tx((tx) => customers.addContact(tx, c.var.auth, id, input)), 201);
+    return createdOnce(c, `contact:${id}:${JSON.stringify(input)}`, (tx) =>
+      customers.addContact(tx, c.var.auth, id, input),
+    );
   });
   app.patch('/api/contacts/:id', async (c) => {
     const id = uuidParam(c);

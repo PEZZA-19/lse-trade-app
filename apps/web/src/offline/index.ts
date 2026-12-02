@@ -42,6 +42,14 @@ export function initOffline(qc: QueryClient) {
           void qc.invalidateQueries({ queryKey: ['job', id] });
           return;
         }
+        if (op.meta?.result === 'customer-part') {
+          // A site or contact added, changed or removed with no signal: refresh the customer.
+          void qc.invalidateQueries({ queryKey: ['customer', id] });
+          void qc.invalidateQueries({ queryKey: ['customers'] });
+          void qc.invalidateQueries({ queryKey: ['jobs'] });
+          void qc.invalidateQueries({ queryKey: ['quotes'] });
+          return;
+        }
         if (op.meta?.result === 'notes' || op.meta?.result === 'photos') {
           // A note or photo added with no signal: the reply is the job's notes or photos.
           qc.setQueryData([`job-${String(op.meta.result)}`, id], record);
@@ -331,7 +339,9 @@ export type SentOrQueued<T> = { status: 'done'; record: T } | { status: 'queued'
  * the server is never applied twice.
  */
 export async function sendOrQueue<T>(input: {
-  job: { id: string; number: string };
+  /** The job it belongs to, or `owner` for anything else (e.g. a customer's site or contact). */
+  job?: { id: string; number: string };
+  owner?: { entity: Entity; id: string; label: string };
   method: 'POST' | 'PATCH' | 'DELETE';
   path: string;
   body?: Fields;
@@ -347,11 +357,16 @@ export async function sendOrQueue<T>(input: {
   } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 0) throw e;
   }
+  const owner = input.owner ?? {
+    entity: 'job' as const,
+    id: input.job!.id,
+    label: `Job ${input.job!.number}`,
+  };
   const op = await getOutbox().enqueueAction({
     id: key,
-    entity: 'job',
-    entityId: input.job.id,
-    label: `Job ${input.job.number}`,
+    entity: owner.entity,
+    entityId: owner.id,
+    label: owner.label,
     path: input.path,
     method: input.method,
     body: { ...(input.body ?? {}) },

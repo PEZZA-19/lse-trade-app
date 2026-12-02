@@ -1,7 +1,7 @@
 import type { JobStageRef, QuoteDetailDto, QuoteSummaryDto } from '@lse/shared';
 import { describe, expect, it } from 'vitest';
 import type { OutboxOp } from './outbox';
-import { overlayJob, overlayQuoteRow, pendingAdds, pendingEdits } from './overlay';
+import { overlayJob, overlayParts, overlayQuoteRow, pendingAdds, pendingEdits } from './overlay';
 
 let seq = 0;
 const op = (o: Partial<OutboxOp>): OutboxOp => ({
@@ -131,5 +131,35 @@ describe('pendingAdds', () => {
     const out = pendingAdds(ops, '/jobs/job-1/notes');
     expect(out.map((a) => a.changes.body)).toEqual(['first', 'second', 'refused']);
     expect(out.map((a) => a.state)).toEqual(['waiting', 'waiting', 'attention']);
+  });
+});
+
+describe('overlayParts (sites and contacts changed with no signal)', () => {
+  const a = { id: 'c-a', customerId: 'cu-1', name: 'Ann', phone: null as string | null };
+  const b = { id: 'c-b', customerId: 'cu-1', name: 'Bob', phone: null as string | null };
+  const act = (o: Partial<OutboxOp>) =>
+    op({ kind: 'action', entity: 'customer', entityId: 'cu-1', ...o });
+
+  it('lays edits over the row, leaves out deleted rows and lists adds apart', () => {
+    const ops = [
+      act({ method: 'PATCH', path: '/contacts/c-a', changes: { phone: '01481 1' } }),
+      act({ method: 'PATCH', path: '/contacts/c-a', changes: { name: 'Anne' } }),
+      act({ method: 'DELETE', path: '/contacts/c-b' }),
+      act({ path: '/customers/cu-1/contacts', changes: { name: 'Cat' } }),
+      act({ path: '/customers/cu-2/contacts', changes: { name: 'Other customer' } }),
+      act({ method: 'PATCH', path: '/sites/c-a', changes: { name: 'Not a contact' } }),
+    ];
+    const r = overlayParts(ops, [a, b], 'contacts', 'cu-1');
+    expect(r.rows).toEqual([{ ...a, name: 'Anne', phone: '01481 1', syncState: 'waiting' }]);
+    expect(r.adds.map((x) => x.changes.name)).toEqual(['Cat']);
+  });
+
+  it('marks a row needing a decision, and leaves untouched rows as they are', () => {
+    const ops = [
+      act({ method: 'PATCH', path: '/contacts/c-a', changes: { name: 'X' }, status: 'failed' }),
+    ];
+    const r = overlayParts(ops, [a, b], 'contacts', 'cu-1');
+    expect(r.rows[0]!.syncState).toBe('attention');
+    expect(r.rows[1]).toBe(b);
   });
 });

@@ -103,3 +103,99 @@ test('change a customer’s details with no signal: waiting, then synced', async
     .toBe('01481 832111');
   await expect(page.getByText('Waiting to sync')).toHaveCount(0);
 });
+
+test('add a site and contact, change one and delete another with no signal; synced once later', async ({
+  page,
+  context,
+}) => {
+  const session = await (await page.request.get('/api/auth/session')).json();
+  const headers = { 'x-csrf-token': session.csrfToken as string };
+  const stamp = Date.now();
+  const cust = await (
+    await page.request.post('/api/customers', {
+      data: {
+        name: `Offline Parts ${stamp}`,
+        sites: [{ address: 'Rue du Moulin, Sark' }],
+        contacts: [
+          { name: 'Sam Keep', role: 'site_contact' },
+          { name: 'Lee Gone', role: 'site_contact' },
+        ],
+      },
+      headers,
+    })
+  ).json();
+  const read = async () => (await page.request.get(`/api/customers/${cust.id}`)).json();
+  await page.goto(`/customers/${cust.id}`);
+  await expect(page.getByRole('heading', { name: `Offline Parts ${stamp}` })).toBeVisible();
+  await context.setOffline(true);
+
+  // Add a site.
+  await page.getByRole('button', { name: 'Add site' }).click();
+  let sheet = page.getByRole('dialog', { name: 'New Site' });
+  await sheet.getByLabel('Address').fill('Le Port, Sark');
+  await sheet.getByLabel('Name').fill('Boat shed');
+  await sheet.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByText(/No signal: Site added on this phone/)).toBeVisible();
+  await expect(page.getByTestId('pending-row').filter({ hasText: 'Boat shed' })).toContainText(
+    'Waiting',
+  );
+
+  // Add a contact.
+  await page.getByRole('button', { name: 'Add contact' }).click();
+  sheet = page.getByRole('dialog', { name: 'New Contact' });
+  await sheet.getByLabel('Name').fill('Jo New');
+  await sheet.getByLabel('Phone').fill('07781 000111');
+  await sheet.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByTestId('pending-row').filter({ hasText: 'Jo New' })).toBeVisible();
+
+  // Change the site and one contact; delete the other.
+  await page.getByRole('button', { name: /Rue du Moulin/ }).click();
+  sheet = page.getByRole('dialog', { name: 'Edit Site' });
+  await sheet.getByLabel('Access notes').fill('Gate code 1234');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /Rue du Moulin/ })).toContainText('Waiting');
+  await expect(page.getByRole('button', { name: /Rue du Moulin/ })).toContainText('Gate code 1234');
+  await page.getByRole('button', { name: /Sam Keep/ }).click();
+  sheet = page.getByRole('dialog', { name: 'Edit Contact' });
+  await sheet.getByLabel('Phone').fill('07781 222333');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /Sam Keep/ })).toContainText('07781 222333');
+  await page.getByRole('button', { name: /Lee Gone/ }).click();
+  await page.getByRole('button', { name: 'Delete Contact…' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete Contact' })
+    .getByRole('button', { name: 'Delete Lee Gone' })
+    .click();
+  await expect(page.getByRole('button', { name: /Lee Gone/ })).toHaveCount(0);
+
+  // Nothing has reached the server yet.
+  const before = await read();
+  expect(before.sites).toHaveLength(1);
+  expect(before.contacts).toHaveLength(2);
+
+  await context.setOffline(false);
+  // Everything is sent in the order it was done (the delete is last).
+  await expect
+    .poll(
+      async () =>
+        (await read()).contacts
+          .map((p: { name: string }) => p.name)
+          .sort()
+          .join(),
+      { timeout: 15_000 },
+    )
+    .toBe('Jo New,Sam Keep');
+  const after = await read();
+  expect(after.sites.find((s: { label: string }) => s.label === 'Boat shed')).toBeTruthy();
+  expect(after.sites.find((s: { notes: string }) => s.notes === 'Gate code 1234')).toBeTruthy();
+  expect(after.contacts.map((p: { name: string }) => p.name).sort()).toEqual([
+    'Jo New',
+    'Sam Keep',
+  ]);
+  expect(after.contacts.find((p: { name: string }) => p.name === 'Sam Keep').phone).toBe(
+    '07781 222333',
+  );
+  await expect(page.getByTestId('pending-row')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Boat shed/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Jo New/ })).toBeVisible();
+});

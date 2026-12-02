@@ -20,6 +20,11 @@ export function describeAction(path: string, method: string = 'POST'): string {
   if (/^\/jobs\/[^/]+\/lines$/.test(path)) return 'Material added';
   if (/^\/jobs\/[^/]+\/notes$/.test(path)) return 'Note added';
   if (/^\/jobs\/[^/]+\/photos$/.test(path)) return 'Photo added';
+  if (/^\/customers\/[^/]+\/sites$/.test(path)) return 'Site added';
+  if (/^\/customers\/[^/]+\/contacts$/.test(path)) return 'Contact added';
+  if (/^\/sites\/[^/]+$/.test(path)) return 'Site changed';
+  if (/^\/contacts\/[^/]+$/.test(path))
+    return method === 'DELETE' ? 'Contact deleted' : 'Contact changed';
   if (/^\/appointments\/[^/]+$/.test(path) && method === 'PATCH') return 'Appointment moved';
   if (/^\/jobs\/[^/]+\/assignees/.test(path))
     return method === 'DELETE' ? 'Person taken off the job' : 'Person assigned';

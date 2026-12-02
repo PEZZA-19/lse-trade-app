@@ -1,25 +1,61 @@
 import { CONTACT_ROLE_LABELS, CONTACT_ROLES, type ContactRole, type SiteDto } from '@lse/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, ApiError } from '../../api/client';
+import { ApiError } from '../../api/client';
 import { keys } from '../../api/hooks';
+import { sendOrQueue } from '../../offline';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, List, Section, SelectField, TextField } from '../../components/ui';
 
-export function AddSiteSheet(props: { open: boolean; onClose: () => void; customerId: string }) {
-  const [label, setLabel] = useState('');
-  const [address, setAddress] = useState('');
+/**
+ * Adding, changing or removing a customer's site or contact. With no signal it's saved on this
+ * device (shown as waiting on the customer) and sent when the signal is back.
+ */
+export function useCustomerPart(customer: { id: string; name: string }) {
   const qc = useQueryClient();
-  const toast = useToast();
-  const m = useMutation({
-    mutationFn: () => api('POST', `/customers/${props.customerId}/sites`, { label, address }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.customer(props.customerId) });
-      toast.show('Site added');
-      close();
+  return useMutation({
+    mutationFn: async (v: {
+      method: 'POST' | 'PATCH' | 'DELETE';
+      path: string;
+      body?: Record<string, unknown>;
+    }) => {
+      const r = await sendOrQueue({
+        ...v,
+        owner: { entity: 'customer', id: customer.id, label: customer.name },
+        meta: { result: 'customer-part' },
+      });
+      return { queued: r.status === 'queued' };
+    },
+    onSettled: (r) => {
+      if (r?.queued) return;
+      void qc.invalidateQueries({ queryKey: keys.customer(customer.id) });
+      for (const k of ['customers', 'jobs', 'quotes']) void qc.invalidateQueries({ queryKey: [k] });
     },
   });
+}
+
+/** The toast after a save: says plainly when it's waiting for signal. */
+export const partToast = (queued: boolean, done: string) =>
+  queued ? `No signal: ${done} on this phone. It’ll sync when you’re back online.` : done;
+
+export function AddSiteSheet(props: {
+  open: boolean;
+  onClose: () => void;
+  customer: { id: string; name: string };
+}) {
+  const [label, setLabel] = useState('');
+  const [address, setAddress] = useState('');
+  const toast = useToast();
+  const part = useCustomerPart(props.customer);
+  const m = {
+    ...part,
+    mutate: () =>
+      part.mutate(
+        { method: 'POST', path: `/customers/${props.customer.id}/sites`, body: { label, address } },
+        { onSuccess: (r) => (toast.show(partToast(r.queued, 'Site added')), close()) },
+      ),
+  };
   const close = () => {
     m.reset();
     setLabel('');
@@ -75,22 +111,25 @@ export function AddSiteSheet(props: { open: boolean; onClose: () => void; custom
 export function AddContactSheet(props: {
   open: boolean;
   onClose: () => void;
-  customerId: string;
+  customer: { id: string; name: string };
   sites: SiteDto[];
 }) {
   const empty = { name: '', role: 'site_contact' as ContactRole, phone: '', email: '', siteId: '' };
   const [f, setF] = useState(empty);
-  const qc = useQueryClient();
   const toast = useToast();
-  const m = useMutation({
-    mutationFn: () =>
-      api('POST', `/customers/${props.customerId}/contacts`, { ...f, siteId: f.siteId || null }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.customer(props.customerId) });
-      toast.show('Contact added');
-      close();
-    },
-  });
+  const part = useCustomerPart(props.customer);
+  const m = {
+    ...part,
+    mutate: () =>
+      part.mutate(
+        {
+          method: 'POST',
+          path: `/customers/${props.customer.id}/contacts`,
+          body: { ...f, siteId: f.siteId || null },
+        },
+        { onSuccess: (r) => (toast.show(partToast(r.queued, 'Contact added')), close()) },
+      ),
+  };
   const close = () => {
     m.reset();
     setF(empty);

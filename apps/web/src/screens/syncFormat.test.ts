@@ -19,6 +19,11 @@ describe('describeAction', () => {
   it('names time, materials and notes added with no signal', () => {
     expect(describeAction('/jobs/abc/timesheets')).toBe('Time logged');
     expect(describeAction('/jobs/abc/photos')).toBe('Photo added');
+    expect(describeAction('/customers/abc/sites')).toBe('Site added');
+    expect(describeAction('/customers/abc/contacts')).toBe('Contact added');
+    expect(describeAction('/sites/abc', 'PATCH')).toBe('Site changed');
+    expect(describeAction('/contacts/abc', 'PATCH')).toBe('Contact changed');
+    expect(describeAction('/contacts/abc', 'DELETE')).toBe('Contact deleted');
     expect(describeAction('/jobs/abc/lines')).toBe('Material added');
     expect(describeAction('/jobs/abc/notes')).toBe('Note added');
   });

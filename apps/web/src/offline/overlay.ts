@@ -118,3 +118,30 @@ export function pendingAdds(ops: readonly OutboxOp[], path: string): PendingAdd[
       createdAt: op.createdAt,
     }));
 }
+
+/**
+ * A customer's sites or contacts with this device's unsent changes on top: edits laid over the
+ * saved row (marked as waiting), rows deleted here left out, and rows added here listed apart.
+ */
+export function overlayParts<T extends { id: string }>(
+  ops: readonly OutboxOp[],
+  rows: readonly T[],
+  kind: 'sites' | 'contacts',
+  customerId: string,
+): { rows: (T & { syncState?: SyncState })[]; adds: PendingAdd[] } {
+  const sorted = [...ops].sort((a, b) => a.seq - b.seq).filter((op) => op.kind === 'action');
+  const out: (T & { syncState?: SyncState })[] = [];
+  for (const row of rows) {
+    const mine = sorted.filter((op) => op.path === `/${kind}/${row.id}`);
+    if (mine.some((op) => op.method === 'DELETE')) continue;
+    if (!mine.length) {
+      out.push(row);
+      continue;
+    }
+    let next: T & { syncState?: SyncState } = { ...row };
+    for (const op of mine) next = { ...next, ...op.changes };
+    next.syncState = mine.some((op) => op.status !== 'pending') ? 'attention' : 'waiting';
+    out.push(next);
+  }
+  return { rows: out, adds: pendingAdds(ops, `/customers/${customerId}/${kind}`) };
+}

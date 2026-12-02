@@ -375,6 +375,35 @@ describe('outbox: bookings and assignments made with no signal', () => {
   });
 });
 
+describe('outbox: deleting something that is already gone', () => {
+  it('counts a 404 on a queued delete as done, but not a 404 on anything else', async () => {
+    const { outbox, onRecord } = setup((op) =>
+      Promise.reject(httpError(404, 'not_found', `${op.method} not found`)),
+    );
+    await outbox.enqueueAction({
+      entity: 'customer',
+      entityId: 'cu-1',
+      label: 'Farm',
+      path: '/contacts/c-1',
+      method: 'DELETE',
+      body: {},
+    });
+    await outbox.flush();
+    expect(outbox.getSnapshot().ops).toHaveLength(0);
+    expect(onRecord).toHaveBeenCalledTimes(1);
+    await outbox.enqueueAction({
+      entity: 'customer',
+      entityId: 'cu-1',
+      label: 'Farm',
+      path: '/contacts/c-1',
+      method: 'PATCH',
+      body: { name: 'X' },
+    });
+    await outbox.flush();
+    expect(outbox.getSnapshot().ops).toMatchObject([{ status: 'failed' }]);
+  });
+});
+
 describe('outbox: work for a customer added with no signal', () => {
   it('sends the customer first, then the quote and job with the real ids filled in', async () => {
     let online = false;

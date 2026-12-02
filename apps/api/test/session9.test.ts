@@ -158,3 +158,25 @@ describe('editing a job', () => {
     expect((await c.req('GET', `/api/jobs/${j.id}`)).body.title).toBe('Rewire barn');
   });
 });
+
+describe('sites and contacts added offline (replayed with the same key)', () => {
+  it('adds each once, however many times the queued request is sent', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    for (const [path, body] of [
+      ['sites', { address: 'Le Port, Sark', label: 'Boat shed' }],
+      ['contacts', { name: 'Jo New', role: 'site_contact' }],
+    ] as const) {
+      const headers = { 'idempotency-key': `offline-${crypto.randomUUID()}` };
+      const first = await c.req('POST', `/api/customers/${cust.id}/${path}`, body, headers);
+      expect(first.status, path).toBe(201);
+      const again = await c.req('POST', `/api/customers/${cust.id}/${path}`, body, headers);
+      expect(again.status, path).toBe(201);
+      expect(again.headers.get('idempotent-replayed'), path).toBe('true');
+      expect(again.body).toEqual(first.body);
+    }
+    const after = (await c.req('GET', `/api/customers/${cust.id}`)).body;
+    expect(after.sites.filter((s: { label: string }) => s.label === 'Boat shed')).toHaveLength(1);
+    expect(after.contacts.filter((p: { name: string }) => p.name === 'Jo New')).toHaveLength(1);
+  });
+});

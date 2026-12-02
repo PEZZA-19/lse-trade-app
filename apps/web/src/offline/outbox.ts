@@ -353,6 +353,13 @@ export class Outbox {
     } catch (e) {
       const err = asSendError(e);
       if (err.status === 0) return 'offline';
+      if (err.status === 404 && op.kind === 'action' && op.method === 'DELETE') {
+        // Already gone (removed on another device, or this delete reached the server before
+        // its reply was lost): that's what was wanted, so it counts as done.
+        await this.remove(op);
+        this.opts.onRecord?.(op.entity, op.entityId, null, op);
+        return null;
+      }
       if (err.status === 401) return 'signed_out';
       if (err.status >= 500 || err.status === 429) {
         op.attempts++;
