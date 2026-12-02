@@ -1201,6 +1201,26 @@ Done:
   (Q48). It changes the balance sheet and cash-flow figures in four ledger tests and Joe hasn't
   answered, and the private demo has no such payments, so it stays as it was until he decides.
 
+Later in session 9:
+
+- **Schedule drag/resize clash note**: moving or stretching an appointment onto someone's other
+  booking adds "Double booking: …" to the toast (still allowed, Q50).
+- **Back to More** on phone-only pages reached from More (Customers, Settings); hidden on desktop
+  where the sidebar is always there.
+- **Waiting customers are tappable** (876f291): a customer added with no signal can be tapped on
+  the Customers list to start a quote or job for them straight away (sent after the customer).
+- **Photos with no signal** (60e3e1e): the resized photo waits on the phone with a "Waiting" badge
+  and uploads once when back online (`POST /jobs/:id/photos` is idempotent).
+- **Sites and contacts with no signal** (6fa06e7): add, change or delete a site or contact offline;
+  shown on the customer as "Waiting" rows/pills and sent in order. A queued delete of something
+  already gone counts as done. `POST /customers/:id/sites|contacts` are idempotent.
+- **Job page loads its customer** (1a4683a) so the Edit Job site list works offline, and a site
+  changed offline shows its new address even after a reload (PWA test added).
+- **Search from Today** (83d696d, e196c7d): one search box for customers (also found by a site's
+  address or name, or a contact's name), jobs, quotes and invoices, following each person's access
+  (no quotes without Quotes access, no invoices without Financials). "See all N" opens the list
+  with the search filled in. With no signal it searches what's already on the phone and says so.
+
 Defaults chosen this session (reversible; Joe to confirm):
 
 - Q50: warn about double bookings but allow them.
