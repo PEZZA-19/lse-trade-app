@@ -3,7 +3,7 @@ import { signInThroughUi } from '../e2e/sign-in';
 
 test('production build: app reopens offline with cached jobs', async ({ page, context }) => {
   await signInThroughUi(page);
-  await page.goto('/jobs');
+  await page.goto('/jobs?q=Barn%20rewire'); // first page, however many test jobs
   await expect(page.getByText('Barn rewire and LED lighting', { exact: true })).toBeVisible();
   // Let the service worker take control and the cache persist.
   await page
