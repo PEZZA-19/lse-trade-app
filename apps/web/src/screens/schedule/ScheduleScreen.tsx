@@ -10,6 +10,7 @@ import {
   formatDayLong,
   formatDayShort,
   formatMonth,
+  formatRange,
   formatTime,
   formatWeekday,
   fromInputs,
@@ -24,6 +25,7 @@ import { AppointmentSheet, type AppointmentSheetState } from '../sheets/Appointm
 import { MonthGrid } from './MonthGrid';
 import { useSync } from '../../offline';
 import { filterByPerson } from './layout';
+import { clashNote } from '../../lib/clashes';
 import { overlayPending, type ShownAppointment } from './pending';
 import { TimeGrid } from './TimeGrid';
 
@@ -56,7 +58,10 @@ export function ScheduleScreen() {
   const sync = useSync();
   const nameOf = (id: string) => members.data?.find((m) => m.userId === id)?.name ?? null;
   // This device's unsent bookings and moves are shown too, even after a reload with no signal.
-  const list = filterByPerson(overlayPending(appts.data ?? [], sync.ops, range, nameOf), who);
+  const all = overlayPending(appts.data ?? [], sync.ops, range, nameOf);
+  const list = filterByPerson(all, who);
+  // Same Q50 rule as the booking sheet: warn about a double booking, don't block it.
+  const clash = (a: ShownAppointment, s: Date, e: Date) => clashNote(all, a, s, e, formatRange);
   const waiting = (a: ShownAppointment) => {
     if (!a.id.startsWith('pending:')) return false;
     toast.show(
@@ -88,7 +93,8 @@ export function ScheduleScreen() {
         onSuccess: (r) =>
           toast.show(
             `Job ${a.jobNumber} moved to ${formatDayShort(s)}, ${formatTime(s)}` +
-              (r.queued ? '. No signal: saved on this phone, will sync.' : ''),
+              (r.queued ? '. No signal: saved on this phone, will sync.' : '.') +
+              clash(a, s, e),
           ),
         onError: (err) =>
           toast.show(`Not moved. ${err.message}`, {
@@ -111,7 +117,8 @@ export function ScheduleScreen() {
         onSuccess: (r) =>
           toast.show(
             `Job ${a.jobNumber} now ends at ${formatTime(e)}` +
-              (r.queued ? '. No signal: saved on this phone, will sync.' : ''),
+              (r.queued ? '. No signal: saved on this phone, will sync.' : '.') +
+              clash(a, new Date(a.startsAt), e),
           ),
         onError: (err) =>
           toast.show(`Not changed. ${err.message}`, {
