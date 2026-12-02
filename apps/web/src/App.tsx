@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { SIGNED_OUT_EVENT } from './api/client';
@@ -14,30 +14,79 @@ import { ScheduleScreen } from './screens/schedule/ScheduleScreen';
 import { JobsScreen } from './screens/JobsScreen';
 import { QuoteScreen } from './screens/QuoteScreen';
 import { QuotesScreen } from './screens/QuotesScreen';
-import { SettingsScreen } from './screens/SettingsScreen';
 import { SignInScreen, VerifyScreen } from './screens/SignInScreen';
 import { MyTimeScreen } from './screens/MyTimeScreen';
-import { TeamTimeScreen } from './screens/TeamTimeScreen';
 import { SyncScreen } from './screens/SyncScreen';
-import { CalendarScreen } from './screens/CalendarScreen';
 import { InvoiceScreen } from './screens/invoices/InvoiceScreen';
 import { InvoicesScreen } from './screens/invoices/InvoicesScreen';
-import { BillScreen } from './screens/bills/BillScreen';
-import { BillsScreen } from './screens/bills/BillsScreen';
-import { SupplierScreen, SuppliersScreen } from './screens/bills/SuppliersScreen';
-import { StatementScreen } from './screens/bills/StatementScreen';
-import { EnquiriesScreen } from './screens/inbox/EnquiriesScreen';
-import { EnquiryScreen } from './screens/inbox/EnquiryScreen';
-import { ReportsScreen } from './screens/reports/ReportsScreen';
-import { BusinessScreen } from './screens/business/BusinessScreen';
-import { ReportScreen } from './screens/business/ReportScreen';
-import { ExpensesScreen } from './screens/business/ExpensesScreen';
-import { BankScreen } from './screens/business/BankScreen';
-import { ApprovalsScreen, ProposalScreen } from './screens/inbox/ApprovalsScreen';
-import { KitScreen } from './screens/pricing/KitScreen';
-import { KitsScreen } from './screens/pricing/KitsScreen';
-import { PriceItemScreen } from './screens/pricing/PriceItemScreen';
-import { PriceListScreen } from './screens/pricing/PriceListScreen';
+
+/*
+ * Office screens (books, reports, bills, settings, pricing) load on first use, so the field
+ * screens start faster on a phone. The offline cache still holds them all.
+ */
+const SettingsScreen = lazy(() =>
+  import('./screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
+);
+const TeamTimeScreen = lazy(() =>
+  import('./screens/TeamTimeScreen').then((m) => ({ default: m.TeamTimeScreen })),
+);
+const CalendarScreen = lazy(() =>
+  import('./screens/CalendarScreen').then((m) => ({ default: m.CalendarScreen })),
+);
+const BillScreen = lazy(() =>
+  import('./screens/bills/BillScreen').then((m) => ({ default: m.BillScreen })),
+);
+const BillsScreen = lazy(() =>
+  import('./screens/bills/BillsScreen').then((m) => ({ default: m.BillsScreen })),
+);
+const SupplierScreen = lazy(() =>
+  import('./screens/bills/SuppliersScreen').then((m) => ({ default: m.SupplierScreen })),
+);
+const SuppliersScreen = lazy(() =>
+  import('./screens/bills/SuppliersScreen').then((m) => ({ default: m.SuppliersScreen })),
+);
+const StatementScreen = lazy(() =>
+  import('./screens/bills/StatementScreen').then((m) => ({ default: m.StatementScreen })),
+);
+const EnquiriesScreen = lazy(() =>
+  import('./screens/inbox/EnquiriesScreen').then((m) => ({ default: m.EnquiriesScreen })),
+);
+const EnquiryScreen = lazy(() =>
+  import('./screens/inbox/EnquiryScreen').then((m) => ({ default: m.EnquiryScreen })),
+);
+const ReportsScreen = lazy(() =>
+  import('./screens/reports/ReportsScreen').then((m) => ({ default: m.ReportsScreen })),
+);
+const BusinessScreen = lazy(() =>
+  import('./screens/business/BusinessScreen').then((m) => ({ default: m.BusinessScreen })),
+);
+const ReportScreen = lazy(() =>
+  import('./screens/business/ReportScreen').then((m) => ({ default: m.ReportScreen })),
+);
+const ExpensesScreen = lazy(() =>
+  import('./screens/business/ExpensesScreen').then((m) => ({ default: m.ExpensesScreen })),
+);
+const BankScreen = lazy(() =>
+  import('./screens/business/BankScreen').then((m) => ({ default: m.BankScreen })),
+);
+const ApprovalsScreen = lazy(() =>
+  import('./screens/inbox/ApprovalsScreen').then((m) => ({ default: m.ApprovalsScreen })),
+);
+const ProposalScreen = lazy(() =>
+  import('./screens/inbox/ApprovalsScreen').then((m) => ({ default: m.ProposalScreen })),
+);
+const KitScreen = lazy(() =>
+  import('./screens/pricing/KitScreen').then((m) => ({ default: m.KitScreen })),
+);
+const KitsScreen = lazy(() =>
+  import('./screens/pricing/KitsScreen').then((m) => ({ default: m.KitsScreen })),
+);
+const PriceItemScreen = lazy(() =>
+  import('./screens/pricing/PriceItemScreen').then((m) => ({ default: m.PriceItemScreen })),
+);
+const PriceListScreen = lazy(() =>
+  import('./screens/pricing/PriceListScreen').then((m) => ({ default: m.PriceListScreen })),
+);
 
 /** Shows the app only with a live session; otherwise the sign-in screen. */
 function RequireSession() {

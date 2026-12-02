@@ -1,5 +1,7 @@
 import { AREA_LABEL, type AccessArea } from '@lse/shared';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Suspense } from 'react';
+import { ListSkeleton } from './ui';
 // Bundled (not /public) so it also shows in the single-file local demo.
 import appIcon from '../assets/app-icon.png';
 import { useAccess, useMe } from '../api/hooks';
@@ -116,7 +118,13 @@ export function AppShell() {
         <OfflineBanner />
         <SyncBadge />
         {import.meta.env.VITE_DEMO === '1' && <DemoBanner />}
-        {blocked ? <NoAccess area={areaForRoute(pathname)} /> : <Outlet />}
+        {blocked ? (
+          <NoAccess area={areaForRoute(pathname)} />
+        ) : (
+          <Suspense fallback={<ListSkeleton rows={6} />}>
+            <Outlet />
+          </Suspense>
+        )}
       </main>
       <nav className="tabbar" aria-label="Main">
         {tabs.map(({ to, label, Icon }) => (
