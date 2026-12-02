@@ -35,7 +35,8 @@ import { usePendingEdits } from '../offline';
 import { overlayJob, SYNC_STATE_LABEL } from '../offline/overlay';
 import { StageDot, StagePicker, StagePill, useChangeStage } from '../components/Stage';
 import { formatDateTime } from './syncFormat';
-import { IconCalendar, IconJobs, IconPhone, IconQuotes } from '../components/icons';
+import { IconCalendar, IconJobs, IconPhone, IconPin, IconQuotes } from '../components/icons';
+import { directionsUrl } from '../lib/maps';
 import {
   Button,
   ButtonRow,
@@ -294,6 +295,22 @@ export function JobScreen() {
               }
             />
           </li>
+          {j.site?.address && (
+            <li>
+              <a
+                className="row row__link"
+                href={directionsUrl(j.site.address)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <IconPin width={22} height={22} color="var(--accent)" aria-hidden />
+                <span className="row__main">
+                  <span className="row__title">Directions</span>
+                  <span className="row__sub">Opens Maps</span>
+                </span>
+              </a>
+            </li>
+          )}
           {j.site?.notes && (
             <li>
               <StaticRow>

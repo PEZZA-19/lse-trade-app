@@ -99,4 +99,9 @@ test('the job shows the site’s access notes, the customer’s notes and who to
   await expect(
     page.getByRole('link', { name: new RegExp(`Call Call Test ${stamp}`) }),
   ).toHaveAttribute('href', 'tel:01481 830999');
+  // Directions to the site: Apple Maps on an iPhone, Google Maps elsewhere.
+  await expect(page.getByRole('link', { name: /Directions/ })).toHaveAttribute(
+    'href',
+    /^https:\/\/(maps\.apple\.com\/\?daddr=|www\.google\.com\/maps\/dir\/\?api=1&destination=)La%20Rue%2C%20Sark$/,
+  );
 });
