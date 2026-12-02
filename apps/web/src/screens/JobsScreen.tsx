@@ -186,6 +186,7 @@ export function JobsScreen() {
                     sub={[
                       j.customerName,
                       j.nextAppointmentAt && `Booked ${formatWhen(j.nextAppointmentAt)}`,
+                      j.tasksTotal > 0 && `Checklist ${j.tasksDone}/${j.tasksTotal}`,
                       j.siteAddress,
                       j.syncState && SYNC_STATE_LABEL[j.syncState],
                     ]

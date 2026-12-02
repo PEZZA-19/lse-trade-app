@@ -40,6 +40,8 @@ interface JobRow {
   sourceQuoteNumber: string | null;
   quotedTotalPence: number;
   nextAppointmentAt: Date | null;
+  tasksTotal: number;
+  tasksDone: number;
   createdAt: Date;
   updatedAt: Date;
   version: number;
@@ -53,6 +55,9 @@ const SUMMARY_SELECT = `
            AS quoted_total_pence,
          (SELECT min(a.starts_at) FROM appointments a WHERE a.job_id = j.id AND a.ends_at > now())
            AS next_appointment_at,
+         (SELECT count(*) FROM job_tasks t WHERE t.job_id = j.id)::int AS tasks_total,
+         (SELECT count(*) FROM job_tasks t WHERE t.job_id = j.id AND t.done_at IS NOT NULL)::int
+           AS tasks_done,
          j.created_at, j.updated_at, j.version
     FROM jobs j
     JOIN job_stages st ON st.id = j.stage_id
@@ -79,6 +84,8 @@ const toSummary = (r: JobRow): JobSummaryDto => ({
   sourceQuoteNumber: r.sourceQuoteNumber,
   quotedTotalPence: r.quotedTotalPence,
   nextAppointmentAt: iso(r.nextAppointmentAt),
+  tasksTotal: r.tasksTotal,
+  tasksDone: r.tasksDone,
   createdAt: isoNN(r.createdAt),
   updatedAt: isoNN(r.updatedAt),
   version: r.version,

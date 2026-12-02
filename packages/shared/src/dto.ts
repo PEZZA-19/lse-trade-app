@@ -149,6 +149,9 @@ export interface JobSummaryDto {
   quotedTotalPence: number;
   /** Start of the job's next appointment still to come (or under way), if any. */
   nextAppointmentAt: string | null;
+  /** The job's checklist: items, and how many are ticked. */
+  tasksTotal: number;
+  tasksDone: number;
   createdAt: string;
   updatedAt: string;
   /** Row version for conflict detection: send it back as If-Match when editing. */

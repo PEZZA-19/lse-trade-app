@@ -58,4 +58,10 @@ test('a job checklist: paste a list, tick items (with no signal too), reword and
   await list.getByRole('button', { name: 'Edit task: Test, certify and label' }).click();
   await page.getByRole('button', { name: 'Remove from Checklist' }).click();
   await expect(page.getByText('All 2 done.')).toBeVisible();
+
+  // The Jobs list shows how far through the checklist each job is.
+  await page.goto(`/jobs?q=${encodeURIComponent(`Board swap ${stamp}`)}`);
+  await expect(page.getByRole('link', { name: new RegExp(`Board swap ${stamp}`) })).toContainText(
+    'Checklist 2/2',
+  );
 });

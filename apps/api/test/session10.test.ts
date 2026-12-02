@@ -47,6 +47,10 @@ describe('job checklist', () => {
     const more = await c.req('POST', `/api/jobs/${job.id}/tasks`, { text: 'Label circuits' });
     expect(more.body.at(-1)).toMatchObject({ text: 'Label circuits', position: 3 });
     expect((await c.req('POST', `/api/jobs/${job.id}/tasks`, { text: '  \n ' })).status).toBe(422);
+    const listed = (await c.req('GET', '/api/jobs?q=Board&limit=200')).body.items.find(
+      (j: { id: string }) => j.id === job.id,
+    );
+    expect(listed).toMatchObject({ tasksTotal: 4, tasksDone: 0 });
   });
 
   it('staff tick and add; only the writer or the owner rewords or removes; accountants read only', async () => {

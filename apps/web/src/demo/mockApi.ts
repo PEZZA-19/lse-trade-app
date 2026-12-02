@@ -449,6 +449,8 @@ function jobSummary(j: Job): JobSummaryDto {
         .filter((a) => a.jobId === j.id && a.endsAt > now())
         .map((a) => a.startsAt)
         .sort()[0] ?? null,
+    tasksTotal: (db!.jobDetail?.tasks ?? []).filter((t) => t.jobId === j.id).length,
+    tasksDone: (db!.jobDetail?.tasks ?? []).filter((t) => t.jobId === j.id && t.doneAt).length,
     createdAt: j.createdAt,
     updatedAt: j.updatedAt,
     version: j.version ?? 1,
