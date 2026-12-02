@@ -108,7 +108,7 @@ describe('booking offline (replayed with the same Idempotency-Key)', () => {
   });
 });
 
-describe('time, materials and notes added offline (replayed with the same key)', () => {
+describe('time, materials, notes and photos added offline (replayed with the same key)', () => {
   const key = () => ({ 'idempotency-key': `offline-${crypto.randomUUID()}` });
 
   it('adds each once, however many times the queued request is sent', async () => {
@@ -126,6 +126,14 @@ describe('time, materials and notes added offline (replayed with the same key)',
       ['timesheets', time],
       ['lines', line],
       ['notes', { body: 'Key under the mat' }],
+      [
+        'photos',
+        {
+          dataUrl:
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+          caption: 'Board',
+        },
+      ],
     ] as const) {
       const headers = key();
       const first = await c.req('POST', `/api/jobs/${j.id}/${path}`, body, headers);
@@ -140,6 +148,7 @@ describe('time, materials and notes added offline (replayed with the same key)',
     expect(job.timesheets[0].minutes).toBe(120);
     expect(job.lines.filter((l: { source: string }) => l.source === 'manual')).toHaveLength(1);
     expect((await c.req('GET', `/api/jobs/${j.id}/notes`)).body).toHaveLength(1);
+    expect((await c.req('GET', `/api/jobs/${j.id}/photos`)).body).toHaveLength(1);
   });
 
   it('a queued material from a subcontractor is still refused (no prices for them)', async () => {

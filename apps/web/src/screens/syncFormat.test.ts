@@ -18,6 +18,7 @@ describe('describeAction', () => {
   });
   it('names time, materials and notes added with no signal', () => {
     expect(describeAction('/jobs/abc/timesheets')).toBe('Time logged');
+    expect(describeAction('/jobs/abc/photos')).toBe('Photo added');
     expect(describeAction('/jobs/abc/lines')).toBe('Material added');
     expect(describeAction('/jobs/abc/notes')).toBe('Note added');
   });

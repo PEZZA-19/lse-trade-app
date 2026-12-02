@@ -42,9 +42,9 @@ export function initOffline(qc: QueryClient) {
           void qc.invalidateQueries({ queryKey: ['job', id] });
           return;
         }
-        if (op.meta?.result === 'notes') {
-          // A note added with no signal: the reply is the job's notes.
-          qc.setQueryData(['job-notes', id], record);
+        if (op.meta?.result === 'notes' || op.meta?.result === 'photos') {
+          // A note or photo added with no signal: the reply is the job's notes or photos.
+          qc.setQueryData([`job-${String(op.meta.result)}`, id], record);
           return;
         }
         if (id.startsWith('new:')) {

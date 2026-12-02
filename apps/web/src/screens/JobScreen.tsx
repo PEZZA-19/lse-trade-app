@@ -323,7 +323,7 @@ export function JobScreen() {
 
       <NotesSection job={j} />
 
-      <PhotosSection jobId={j.id} />
+      <PhotosSection job={j} />
 
       <QuoteVsActual jobId={j.id} />
 

@@ -1115,9 +1115,9 @@ export function createApp(deps: AppDeps) {
   app.post('/api/jobs/:id/photos', async (c) => {
     const id = uuidParam(c);
     const input = parse(photoUpload, await jsonBody(c.req));
-    return c.json(
-      await c.var.tx((tx) => jobDetail.addPhoto(tx, c.var.auth, blobs, id, input)),
-      201,
+    // Idempotent, so a photo taken with no signal and sent again later is only added once.
+    return createdOnce(c, `job-photo:${id}:${JSON.stringify(input)}`, (tx) =>
+      jobDetail.addPhoto(tx, c.var.auth, blobs, id, input),
     );
   });
   app.get('/api/photos/:id', async (c) => {

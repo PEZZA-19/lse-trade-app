@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 /** A day long ago, different per run, so manual time never overlaps an earlier run's entries. */
 const longAgo = () => {
   const d = new Date();
@@ -7,7 +12,7 @@ const longAgo = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-test('log time, add a material and a note with no signal: waiting on the job, synced later', async ({
+test('log time, add a material, a note and a photo with no signal: waiting on the job, synced later', async ({
   page,
   context,
   isMobile,
@@ -66,10 +71,23 @@ test('log time, add a material and a note with no signal: waiting on the job, sy
   await sheet.getByRole('button', { name: 'Add' }).click();
   await expect(notes.getByTestId('pending-row')).toContainText('E2E offline note');
 
+  // A photo: it waits on the phone, shown with a Waiting badge.
+  await page
+    .getByTestId('photo-input')
+    .setInputFiles({ name: 'board.png', mimeType: 'image/png', buffer: PNG });
+  sheet = page.getByRole('dialog', { name: 'Add Photo' });
+  await sheet.getByLabel('Caption').fill('E2E offline board');
+  await sheet.getByRole('button', { name: 'Upload' }).click();
+  await expect(page.getByText(/the photo for job .* is saved on this phone/)).toBeVisible();
+  const grid = page.getByRole('list', { name: 'Job photos' });
+  await expect(grid.getByTestId('pending-photo')).toHaveCount(1);
+  await expect(grid.getByRole('img', { name: /E2E offline board: Waiting/ })).toBeVisible();
+
   // Nothing on the server yet (the API helper isn't affected by the emulated offline).
   const before = await get(`/jobs/${job.id}`);
   expect(before.timesheets).toHaveLength(0);
   expect(await get(`/jobs/${job.id}/notes`)).toHaveLength(0);
+  expect(await get(`/jobs/${job.id}/photos`)).toHaveLength(0);
 
   // The Sync screen names them.
   await page.evaluate(() => {
@@ -79,6 +97,7 @@ test('log time, add a material and a note with no signal: waiting on the job, sy
   await expect(page.getByText('Time logged')).toBeVisible();
   await expect(page.getByText('Material added')).toBeVisible();
   await expect(page.getByText('Note added')).toBeVisible();
+  await expect(page.getByText('Photo added')).toBeVisible();
   await page.goBack();
 
   await context.setOffline(false);
@@ -97,4 +116,9 @@ test('log time, add a material and a note with no signal: waiting on the job, sy
   await expect(time.getByRole('button', { name: /E2E offline time/ })).toHaveCount(1);
   await expect(mats.getByRole('button', { name: /E2E offline RCBO/ })).toContainText('£26.00');
   await expect(notes.getByRole('button', { name: /E2E offline note/ })).toHaveCount(1);
+  await expect
+    .poll(async () => (await get(`/jobs/${job.id}/photos`)).length, { timeout: 15_000 })
+    .toBe(1);
+  await expect(grid.getByTestId('pending-photo')).toHaveCount(0);
+  await expect(grid.getByRole('button', { name: 'E2E offline board' })).toHaveCount(1);
 });

@@ -49,7 +49,8 @@ function useJobAdd<V extends object>(
         meta,
       });
       if (r.status === 'queued') return { queued: true };
-      if (meta?.result === 'notes') qc.setQueryData(['job-notes', job.id], r.record);
+      if (meta?.result === 'notes' || meta?.result === 'photos')
+        qc.setQueryData([`job-${meta.result}`, job.id], r.record);
       else {
         qc.setQueryData(keys.job(job.id), r.record);
         for (const k of ['jobs', 'job-costing', 'reports', 'job-invoicing'])
@@ -96,13 +97,9 @@ export const usePhotos = (jobId: string) =>
     queryKey: ['job-photos', jobId],
     queryFn: () => api<JobPhotoDto[]>('GET', `/jobs/${jobId}/photos`),
   });
-export function useAddPhoto(jobId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: PhotoUpload) => api<JobPhotoDto[]>('POST', `/jobs/${jobId}/photos`, input),
-    onSuccess: (p) => qc.setQueryData(['job-photos', jobId], p),
-  });
-}
+/** Works with no signal too: the resized photo waits on this phone and uploads later. */
+export const useAddPhoto = () =>
+  useJobAdd<PhotoUpload>((id) => `/jobs/${id}/photos`, { result: 'photos' });
 export function useDeletePhoto(jobId: string) {
   const qc = useQueryClient();
   return useMutation({

@@ -2104,6 +2104,28 @@ select.field__input {
   object-fit: cover;
   display: block;
 }
+.photo-grid__item--waiting {
+  position: relative;
+  cursor: default;
+}
+.photo-grid__item--waiting img {
+  opacity: 0.75;
+}
+.photo-grid__badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #8a4b00;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.photo-grid__badge--attention {
+  background: #b3261e;
+}
 .photo-grid__item:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: -3px;

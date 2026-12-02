@@ -1,6 +1,8 @@
 import type { JobPhotoDto } from '@lse/shared';
 import { useRef, useState } from 'react';
 import { useMe } from '../../api/hooks';
+import { usePendingAdds } from '../../offline';
+import { SYNC_STATE_LABEL } from '../../offline/overlay';
 import { useAddPhoto, useDeletePhoto, usePhotos } from '../../api/jobDetail';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
@@ -10,9 +12,14 @@ import { formatDateTime } from '../syncFormat';
 
 type Picked = { dataUrl: string; width: number; height: number };
 
-/** Before/after and "what's behind the wall" photos. Resized on the phone before upload. */
-export function PhotosSection({ jobId }: { jobId: string }) {
+/**
+ * Before/after and "what's behind the wall" photos. Resized on the phone before upload. With no
+ * signal the photo waits on the phone (shown with a Waiting badge) and uploads when it's back.
+ */
+export function PhotosSection({ job }: { job: { id: string; number: string } }) {
+  const jobId = job.id;
   const me = useMe();
+  const waiting = usePendingAdds(`/jobs/${jobId}/photos`);
   const photos = usePhotos(jobId);
   const input = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -20,7 +27,8 @@ export function PhotosSection({ jobId }: { jobId: string }) {
   const [pickError, setPickError] = useState<string | null>(null);
   const canRecord = !!me.data && me.data.role !== 'accountant';
   const list = photos.data ?? [];
-  if (!canRecord && list.length === 0) return null;
+  if (!canRecord && list.length === 0 && waiting.length === 0) return null;
+  const shown = list.length + waiting.length;
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -37,16 +45,35 @@ export function PhotosSection({ jobId }: { jobId: string }) {
       header="Photos"
       footer={
         pickError ??
-        (list.length
-          ? 'Tap a photo to see it full size.'
-          : 'Photos are resized on your phone before they upload.')
+        (waiting.length
+          ? 'Photos marked Waiting are on this phone and upload when there’s signal.'
+          : list.length
+            ? 'Tap a photo to see it full size.'
+            : 'Photos are resized on your phone before they upload.')
       }
     >
-      {(list.length > 0 || canRecord) && (
+      {(shown > 0 || canRecord) && (
         <List>
-          {list.length > 0 && (
+          {shown > 0 && (
             <li className="photo-grid-row">
               <ul className="photo-grid" aria-label="Job photos">
+                {[...waiting].reverse().map((w) => (
+                  <li key={w.id} data-testid="pending-photo">
+                    <div
+                      className="photo-grid__item photo-grid__item--waiting"
+                      role="img"
+                      aria-label={`${String(w.changes.caption || 'Photo')}: ${SYNC_STATE_LABEL[w.state]}`}
+                    >
+                      <img src={String(w.changes.dataUrl ?? '')} alt="" decoding="async" />
+                      <span
+                        className={`photo-grid__badge${w.state === 'attention' ? ' photo-grid__badge--attention' : ''}`}
+                        aria-hidden
+                      >
+                        {w.state === 'attention' ? 'Needs you' : 'Waiting'}
+                      </span>
+                    </div>
+                  </li>
+                ))}
                 {list.map((p) => (
                   <li key={p.id}>
                     <button
@@ -83,7 +110,7 @@ export function PhotosSection({ jobId }: { jobId: string }) {
           e.target.value = '';
         }}
       />
-      {picked && <UploadSheet jobId={jobId} picked={picked} onClose={() => setPicked(null)} />}
+      {picked && <UploadSheet job={job} picked={picked} onClose={() => setPicked(null)} />}
       {viewing && (
         <PhotoViewer
           jobId={jobId}
@@ -99,23 +126,34 @@ export function PhotosSection({ jobId }: { jobId: string }) {
 }
 
 function UploadSheet({
-  jobId,
+  job,
   picked,
   onClose,
 }: {
-  jobId: string;
+  job: { id: string; number: string };
   picked: Picked;
   onClose: () => void;
 }) {
   const [caption, setCaption] = useState('');
-  const add = useAddPhoto(jobId);
+  const add = useAddPhoto();
   const toast = useToast();
   const kb = Math.round((picked.dataUrl.length * 3) / 4 / 1024);
-  const save = () =>
+  const save = () => {
+    if (add.isPending) return;
     add.mutate(
-      { dataUrl: picked.dataUrl, width: picked.width, height: picked.height, caption },
-      { onSuccess: () => (toast.show('Photo added'), onClose()) },
+      { job, dataUrl: picked.dataUrl, width: picked.width, height: picked.height, caption },
+      {
+        onSuccess: (r) => {
+          toast.show(
+            r.queued
+              ? `No signal: the photo for job ${job.number} is saved on this phone and will upload when you’re back online.`
+              : 'Photo added',
+          );
+          onClose();
+        },
+      },
     );
+  };
   return (
     <Sheet
       open

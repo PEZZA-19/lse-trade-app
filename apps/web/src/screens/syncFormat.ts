@@ -19,6 +19,7 @@ export function describeAction(path: string, method: string = 'POST'): string {
   if (/^\/jobs\/[^/]+\/timesheets$/.test(path)) return 'Time logged';
   if (/^\/jobs\/[^/]+\/lines$/.test(path)) return 'Material added';
   if (/^\/jobs\/[^/]+\/notes$/.test(path)) return 'Note added';
+  if (/^\/jobs\/[^/]+\/photos$/.test(path)) return 'Photo added';
   if (/^\/appointments\/[^/]+$/.test(path) && method === 'PATCH') return 'Appointment moved';
   if (/^\/jobs\/[^/]+\/assignees/.test(path))
     return method === 'DELETE' ? 'Person taken off the job' : 'Person assigned';
