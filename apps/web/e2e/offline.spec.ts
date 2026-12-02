@@ -212,9 +212,20 @@ test('offline: add a customer, then a quote and a job for them, all sent in orde
   await page.getByLabel('Address').fill('La Rue du Sentier, Sark');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText(/the customer is saved on this phone/)).toBeVisible();
-  await expect(page.getByText(/You can start quotes and jobs for them now/)).toBeVisible();
+  await expect(page.getByText(/Tap one to start a quote or job for them now/)).toBeVisible();
 
-  // A quote for them (in-app navigation, still offline).
+  // A job for them, from their waiting row.
+  await page
+    .getByRole('list', { name: 'New customers waiting to sync' })
+    .getByRole('button', { name: new RegExp(name) })
+    .click();
+  await page.getByRole('button', { name: 'New Job for Them' }).click();
+  await expect(page.getByRole('combobox', { name: 'Customer' })).toHaveValue(/^new:/);
+  await page.getByLabel('What’s the job?').fill(`Chain job ${stamp}`);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByText(/the job is saved on this phone/)).toBeVisible();
+
+  // A quote for them from the Quotes tab (in-app navigation, still offline).
   await page.getByRole('link', { name: 'Quotes' }).first().click();
   await page.getByRole('button', { name: 'New quote' }).first().click();
   const sheet = page.getByRole('dialog', { name: 'New Quote' });
@@ -227,15 +238,6 @@ test('offline: add a customer, then a quote and a job for them, all sent in orde
   await sheet.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByText(/the quote is saved on this phone/)).toBeVisible();
 
-  // And a job.
-  await page.getByRole('link', { name: 'Jobs' }).first().click();
-  await page.getByRole('button', { name: 'New job' }).first().click();
-  await page
-    .getByRole('combobox', { name: 'Customer' })
-    .selectOption({ label: `${name} (waiting)` });
-  await page.getByLabel('What’s the job?').fill(`Chain job ${stamp}`);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page.getByText(/the job is saved on this phone/)).toBeVisible();
   expect((await api.get(`/customers?q=${encodeURIComponent(name)}`)).items).toHaveLength(0);
 
   await context.setOffline(false);

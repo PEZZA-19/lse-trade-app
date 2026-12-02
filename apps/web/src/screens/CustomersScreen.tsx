@@ -17,11 +17,16 @@ import {
 import { initials } from '../lib/status';
 import { useDebounced } from '../lib/useDebounced';
 import { NewCustomerSheet } from './sheets/NewCustomerSheet';
+import { NewJobSheet } from './sheets/NewJobSheet';
+import { NewQuoteSheet } from './sheets/NewQuoteSheet';
+import { Sheet } from '../components/Sheet';
 
 export function CustomersScreen() {
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim());
   const [adding, setAdding] = useState(false);
+  const [waiting, setWaiting] = useState<{ ref: string; name: string } | null>(null);
+  const [start, setStart] = useState<{ ref: string; kind: 'quote' | 'job' } | null>(null);
   const customers = useCustomers(q);
   const items = customers.data?.items ?? [];
 
@@ -36,7 +41,40 @@ export function CustomersScreen() {
       }
     >
       <SearchField value={search} onChange={setSearch} placeholder="Search name, phone or email" />
-      <PendingCreates kind="customer" />
+      <PendingCreates kind="customer" onOpen={setWaiting} />
+      {waiting && (
+        <Sheet open title={waiting.name} onClose={() => setWaiting(null)} cancelLabel="Close">
+          <p className="sheet__text">
+            Saved on this phone and added when you’re back online. You can start work for them now;
+            it’s sent straight after them.
+          </p>
+          <div className="button-stack">
+            <Button
+              block
+              onClick={() => (setStart({ ...waiting, kind: 'quote' }), setWaiting(null))}
+            >
+              New Quote for Them
+            </Button>
+            <Button
+              block
+              variant="secondary"
+              onClick={() => (setStart({ ...waiting, kind: 'job' }), setWaiting(null))}
+            >
+              New Job for Them
+            </Button>
+          </div>
+        </Sheet>
+      )}
+      <NewQuoteSheet
+        open={start?.kind === 'quote'}
+        onClose={() => setStart(null)}
+        customerId={start?.ref}
+      />
+      <NewJobSheet
+        open={start?.kind === 'job'}
+        onClose={() => setStart(null)}
+        customerId={start?.ref}
+      />
       {customers.isPending ? (
         <ListSkeleton />
       ) : customers.isError && !customers.data ? (
