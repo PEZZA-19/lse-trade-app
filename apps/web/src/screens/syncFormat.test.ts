@@ -16,4 +16,9 @@ describe('describeAction', () => {
     expect(describeAction('/jobs/abc/assignees')).toBe('Person assigned');
     expect(describeAction('/jobs/abc/assignees/u1', 'DELETE')).toBe('Person taken off the job');
   });
+  it('names time, materials and notes added with no signal', () => {
+    expect(describeAction('/jobs/abc/timesheets')).toBe('Time logged');
+    expect(describeAction('/jobs/abc/lines')).toBe('Material added');
+    expect(describeAction('/jobs/abc/notes')).toBe('Note added');
+  });
 });

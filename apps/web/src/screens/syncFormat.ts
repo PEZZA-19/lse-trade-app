@@ -16,6 +16,9 @@ export function describeAction(path: string, method: string = 'POST'): string {
   if (path.endsWith('/timer/start')) return 'Timer started';
   if (path.endsWith('/timer/stop')) return 'Timer stopped';
   if (/^\/jobs\/[^/]+\/appointments$/.test(path)) return 'Appointment booked';
+  if (/^\/jobs\/[^/]+\/timesheets$/.test(path)) return 'Time logged';
+  if (/^\/jobs\/[^/]+\/lines$/.test(path)) return 'Material added';
+  if (/^\/jobs\/[^/]+\/notes$/.test(path)) return 'Note added';
   if (/^\/appointments\/[^/]+$/.test(path) && method === 'PATCH') return 'Appointment moved';
   if (/^\/jobs\/[^/]+\/assignees/.test(path))
     return method === 'DELETE' ? 'Person taken off the job' : 'Person assigned';

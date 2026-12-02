@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMemo, useSyncExternalStore } from 'react';
 import { api, ApiError } from '../api/client';
 import type { Entity, Fields } from './fields';
-import { pendingEdits } from './overlay';
+import { pendingAdds, pendingEdits } from './overlay';
 import { idbOutboxStorage, openOfflineDb } from './idb';
 import { Outbox, type SyncSnapshot } from './outbox';
 
@@ -36,6 +36,11 @@ export function initOffline(qc: QueryClient) {
           void qc.invalidateQueries({ queryKey: ['job', id] });
           return;
         }
+        if (op.meta?.result === 'notes') {
+          // A note added with no signal: the reply is the job's notes.
+          qc.setQueryData(['job-notes', id], record);
+          return;
+        }
         if (id.startsWith('new:')) {
           // A record created offline has now been made on the server: show it in its list.
           void qc.invalidateQueries({ queryKey: [`${entity}s`] });
@@ -47,6 +52,9 @@ export function initOffline(qc: QueryClient) {
           void qc.invalidateQueries({ queryKey: ['timer'] });
           void qc.invalidateQueries({ queryKey: ['appointments'] });
           void qc.invalidateQueries({ queryKey: ['job-stages'] });
+          // Time or materials sent from the outbox change costing, invoicing and reports.
+          for (const k of ['job-costing', 'job-invoicing', 'reports'])
+            void qc.invalidateQueries({ queryKey: [k] });
         }
       },
     },
@@ -102,6 +110,12 @@ export function useSync(): SyncSnapshot {
 export function usePendingEdits(entity: Entity) {
   const { ops } = useSync();
   return useMemo(() => pendingEdits(ops, entity), [ops, entity]);
+}
+
+/** Unsent adds (time, materials, notes) to one path, to show as "Waiting" rows. */
+export function usePendingAdds(path: string) {
+  const { ops } = useSync();
+  return useMemo(() => pendingAdds(ops, path), [ops, path]);
 }
 
 /** Thrown when the edit is on the device but the server won't take it as it is. */

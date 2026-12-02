@@ -1,7 +1,7 @@
 import type { JobStageRef, QuoteDetailDto, QuoteSummaryDto } from '@lse/shared';
 import { describe, expect, it } from 'vitest';
 import type { OutboxOp } from './outbox';
-import { overlayJob, overlayQuoteRow, pendingEdits } from './overlay';
+import { overlayJob, overlayQuoteRow, pendingAdds, pendingEdits } from './overlay';
 
 let seq = 0;
 const op = (o: Partial<OutboxOp>): OutboxOp => ({
@@ -108,5 +108,28 @@ describe('overlay on a quote list row', () => {
   it('keeps the last synced total (marked waiting) when it can’t work it out', () => {
     const shown = overlayQuoteRow(row, { changes: { lines }, state: 'waiting' }, undefined);
     expect(shown).toMatchObject({ totalPence: 10_000, syncState: 'waiting' });
+  });
+});
+
+describe('pendingAdds', () => {
+  it('lists unsent adds to one path, oldest first, and marks failed ones', () => {
+    const ops = [
+      op({ kind: 'action', path: '/jobs/job-1/notes', changes: { body: 'second' }, seq: 50 }),
+      op({ kind: 'action', path: '/jobs/job-1/notes', changes: { body: 'first' }, seq: 40 }),
+      op({
+        kind: 'action',
+        path: '/jobs/job-1/notes',
+        changes: { body: 'refused' },
+        seq: 60,
+        status: 'failed',
+      }),
+      op({ kind: 'action', path: '/jobs/job-2/notes', changes: { body: 'other job' }, seq: 41 }),
+      op({ kind: 'action', path: '/jobs/job-1/timesheets', changes: {}, seq: 42 }),
+      op({ kind: 'action', method: 'DELETE', path: '/jobs/job-1/notes', seq: 43 }),
+      op({ path: '/jobs/job-1/notes', changes: { body: 'an edit, not an add' }, seq: 44 }),
+    ];
+    const out = pendingAdds(ops, '/jobs/job-1/notes');
+    expect(out.map((a) => a.changes.body)).toEqual(['first', 'second', 'refused']);
+    expect(out.map((a) => a.state)).toEqual(['waiting', 'waiting', 'attention']);
   });
 });

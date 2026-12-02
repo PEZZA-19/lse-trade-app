@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client';
 import { useMe, useMembers } from '../../api/hooks';
 import { useAddTimesheet, useDeleteTimesheet, useUpdateTimesheet } from '../../api/jobDetail';
 import { Sheet } from '../../components/Sheet';
+import { usePendingAdds } from '../../offline';
 import { useToast } from '../../components/Toast';
 import {
   Button,
@@ -16,6 +17,7 @@ import {
   TextField,
 } from '../../components/ui';
 import { formatDayShort, formatRange, fromInputs, toDateInput, toTimeInput } from '../../lib/dates';
+import { PendingRow } from './PendingRow';
 
 type Editing = { mode: 'add' } | { mode: 'edit'; sheet: TimesheetDto };
 
@@ -31,6 +33,11 @@ export function TimeSection({ job: j }: { job: JobDetailDto }) {
   const canRecord = !!role && role !== 'accountant';
   const canEdit = (t: TimesheetDto) =>
     canRecord && !t.invoiced && (role === 'owner' || t.userId === myId);
+  const members = useMembers();
+  const waiting = usePendingAdds(`/jobs/${j.id}/timesheets`);
+  const nameOf = (id: unknown) =>
+    (typeof id === 'string' && members.data?.find((m) => m.userId === id)?.name) ||
+    me.data?.user.name;
 
   if (!canRecord && j.timesheets.length === 0) return null;
   return (
@@ -73,6 +80,24 @@ export function TimeSection({ job: j }: { job: JobDetailDto }) {
                 </StaticRow>
               )}
             </li>
+          );
+        })}
+        {waiting.map((w) => {
+          const c = w.changes as {
+            startedAt: string;
+            endedAt: string;
+            userId?: string;
+            note?: string;
+          };
+          const mins = Math.round((+new Date(c.endedAt) - +new Date(c.startedAt)) / 60_000);
+          return (
+            <PendingRow
+              key={w.id}
+              title={`${formatDayShort(new Date(c.startedAt))} · ${formatRange(c.startedAt, c.endedAt)}`}
+              sub={[nameOf(c.userId), 'by hand', c.note].filter(Boolean).join(' · ')}
+              meta={<span className="num">{formatMinutes(mins)}</span>}
+              state={w.state}
+            />
           );
         })}
         {canRecord && (
@@ -151,10 +176,14 @@ function TimesheetSheet(props: {
       );
     else
       add.mutate(
-        { jobId: job.id, ...(owner ? { userId } : {}), ...input },
+        { job, ...(owner ? { userId } : {}), ...input },
         {
-          onSuccess: () => (
-            toast.show(`${formatMinutes(minutes)} logged on job ${job.number}`),
+          onSuccess: (r) => (
+            toast.show(
+              r.queued
+                ? `No signal: ${formatMinutes(minutes)} on job ${job.number} is saved on this phone and will sync.`
+                : `${formatMinutes(minutes)} logged on job ${job.number}`,
+            ),
             onClose()
           ),
         },

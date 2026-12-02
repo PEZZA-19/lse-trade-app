@@ -307,7 +307,7 @@ export function JobScreen() {
 
       <MaterialsSection job={j} />
 
-      <NotesSection jobId={j.id} />
+      <NotesSection job={j} />
 
       <PhotosSection jobId={j.id} />
 

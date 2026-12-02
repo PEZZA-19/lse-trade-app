@@ -24,8 +24,8 @@ export function OfflineBanner() {
   if (online) return null;
   return (
     <div className="offline-banner" role="status">
-      You’re offline. Job stages, the timer, bookings, assigning, quote edits and new customers,
-      quotes and jobs are saved on this device and will sync. Sending and invoicing need signal.
+      You’re offline. Job and quote changes, time, materials, notes, bookings and new records are
+      saved on this device and will sync. Photos, sending and invoicing need signal.
     </div>
   );
 }

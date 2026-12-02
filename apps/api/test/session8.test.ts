@@ -107,3 +107,61 @@ describe('booking offline (replayed with the same Idempotency-Key)', () => {
     expect(JSON.stringify(r.body)).not.toMatch(/(Pence|Bp)":\s*-?\d/);
   });
 });
+
+describe('time, materials and notes added offline (replayed with the same key)', () => {
+  const key = () => ({ 'idempotency-key': `offline-${crypto.randomUUID()}` });
+
+  it('adds each once, however many times the queued request is sent', async () => {
+    const c = await client();
+    const j = await newJob(c);
+    const time = { startedAt: h(-3), endedAt: h(-1), note: 'Second fix' };
+    const line = {
+      kind: 'material',
+      description: '20A RCBO',
+      qtyMilli: 2000,
+      unitCostPence: 1240,
+      unitSellPence: null,
+    };
+    for (const [path, body] of [
+      ['timesheets', time],
+      ['lines', line],
+      ['notes', { body: 'Key under the mat' }],
+    ] as const) {
+      const headers = key();
+      const first = await c.req('POST', `/api/jobs/${j.id}/${path}`, body, headers);
+      expect(first.status, path).toBe(201);
+      const again = await c.req('POST', `/api/jobs/${j.id}/${path}`, body, headers);
+      expect(again.status, path).toBe(201);
+      expect(again.headers.get('idempotent-replayed'), path).toBe('true');
+      expect(again.body).toEqual(first.body);
+    }
+    const job = (await c.req('GET', `/api/jobs/${j.id}`)).body;
+    expect(job.timesheets).toHaveLength(1);
+    expect(job.timesheets[0].minutes).toBe(120);
+    expect(job.lines.filter((l: { source: string }) => l.source === 'manual')).toHaveLength(1);
+    expect((await c.req('GET', `/api/jobs/${j.id}/notes`)).body).toHaveLength(1);
+  });
+
+  it('a queued material from a subcontractor is still refused (no prices for them)', async () => {
+    const c = await client();
+    const j = await newJob(c);
+    const sub = await member(c, 'subcontractor');
+    await c.req('POST', `/api/jobs/${j.id}/assignees`, { userId: sub.id });
+    const s = await sub.client();
+    const line = { kind: 'material', description: 'Cable', qtyMilli: 1000, unitSellPence: 500 };
+    const r = await s.req('POST', `/api/jobs/${j.id}/lines`, line, key());
+    expect(r.status).toBe(403);
+    // They can still log time and notes offline, and the reply has no prices.
+    const t = await s.req(
+      'POST',
+      `/api/jobs/${j.id}/timesheets`,
+      { startedAt: h(-2), endedAt: h(-1) },
+      key(),
+    );
+    expect(t.status).toBe(201);
+    expect(JSON.stringify(t.body)).not.toMatch(/(Pence|Bp)":\s*-?\d/);
+    expect((await s.req('POST', `/api/jobs/${j.id}/notes`, { body: 'Done' }, key())).status).toBe(
+      201,
+    );
+  });
+});

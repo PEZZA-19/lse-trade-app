@@ -9,6 +9,7 @@ import type {
   TimesheetUpdate,
 } from '@lse/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { sendOrQueue } from '../offline';
 import { api } from './client';
 import { keys } from './hooks';
 
@@ -25,10 +26,41 @@ function useJobChange<V>(fn: (v: V) => Promise<JobDetailDto>) {
   });
 }
 
-export const useAddTimesheet = () =>
-  useJobChange(({ jobId, ...input }: TimesheetCreate & { jobId: string }) =>
-    api<JobDetailDto>('POST', `/jobs/${jobId}/timesheets`, input),
-  );
+type JobRef = { id: string; number: string };
+/** 'queued' = no signal: saved on this device (shown as "Waiting") and sent when back online. */
+export type AddResult = { queued: boolean };
+
+/**
+ * Adds that work with no signal: sent at once if possible, otherwise kept in the outbox with the
+ * same Idempotency-Key, so a send that did reach the server is never added twice.
+ */
+function useJobAdd<V extends object>(
+  path: (jobId: string) => string,
+  meta?: Record<string, unknown>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ job, ...input }: V & { job: JobRef }): Promise<AddResult> => {
+      const r = await sendOrQueue<unknown>({
+        job,
+        method: 'POST',
+        path: path(job.id),
+        body: { ...input },
+        meta,
+      });
+      if (r.status === 'queued') return { queued: true };
+      if (meta?.result === 'notes') qc.setQueryData(['job-notes', job.id], r.record);
+      else {
+        qc.setQueryData(keys.job(job.id), r.record);
+        for (const k of ['jobs', 'job-costing', 'reports', 'job-invoicing'])
+          void qc.invalidateQueries({ queryKey: [k] });
+      }
+      return { queued: false };
+    },
+  });
+}
+
+export const useAddTimesheet = () => useJobAdd<TimesheetCreate>((id) => `/jobs/${id}/timesheets`);
 export const useUpdateTimesheet = () =>
   useJobChange(({ id, ...input }: TimesheetUpdate & { id: string }) =>
     api<JobDetailDto>('PATCH', `/timesheets/${id}`, input),
@@ -36,10 +68,7 @@ export const useUpdateTimesheet = () =>
 export const useDeleteTimesheet = () =>
   useJobChange((id: string) => api<JobDetailDto>('DELETE', `/timesheets/${id}`));
 
-export const useAddJobLine = () =>
-  useJobChange(({ jobId, ...input }: JobLineCreate & { jobId: string }) =>
-    api<JobDetailDto>('POST', `/jobs/${jobId}/lines`, input),
-  );
+export const useAddJobLine = () => useJobAdd<JobLineCreate>((id) => `/jobs/${id}/lines`);
 export const useUpdateJobLine = () =>
   useJobChange(({ id, ...input }: JobLineUpdate & { id: string }) =>
     api<JobDetailDto>('PATCH', `/job-lines/${id}`, input),
@@ -52,13 +81,8 @@ export const useNotes = (jobId: string) =>
     queryKey: ['job-notes', jobId],
     queryFn: () => api<JobNoteDto[]>('GET', `/jobs/${jobId}/notes`),
   });
-export function useAddNote(jobId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: string) => api<JobNoteDto[]>('POST', `/jobs/${jobId}/notes`, { body }),
-    onSuccess: (n) => qc.setQueryData(['job-notes', jobId], n),
-  });
-}
+export const useAddNote = () =>
+  useJobAdd<{ body: string }>((id) => `/jobs/${id}/notes`, { result: 'notes' });
 export function useDeleteNote(jobId: string) {
   const qc = useQueryClient();
   return useMutation({

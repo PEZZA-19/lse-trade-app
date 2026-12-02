@@ -14,6 +14,7 @@ import { ApiError } from '../../api/client';
 import { useAccess, useMe, usePricesVisible } from '../../api/hooks';
 import { useAddJobLine, useDeleteJobLine, useUpdateJobLine } from '../../api/jobDetail';
 import { Sheet } from '../../components/Sheet';
+import { usePendingAdds } from '../../offline';
 import { useToast } from '../../components/Toast';
 import {
   Button,
@@ -27,6 +28,7 @@ import {
   TextField,
 } from '../../components/ui';
 import { LINE_KIND_LABEL } from '../../lib/status';
+import { PendingRow } from './PendingRow';
 
 type Editing = { mode: 'add' } | { mode: 'edit'; line: JobLineDto };
 const pounds = (p: number | null) => (p === null ? '' : formatPence(p).replace(/[£,]/g, ''));
@@ -41,6 +43,7 @@ export function MaterialsSection({ job: j }: { job: JobDetailDto }) {
   const canRecord = !!me.data && me.data.role !== 'accountant' && prices;
   const extra = j.lines.filter((l) => l.source !== 'quote');
   const editable = (l: JobLineDto) => canRecord && l.source === 'manual' && !l.invoiced;
+  const waiting = usePendingAdds(`/jobs/${j.id}/lines`);
 
   return (
     <Section
@@ -85,6 +88,22 @@ export function MaterialsSection({ job: j }: { job: JobDetailDto }) {
             </li>
           );
         })}
+        {prices &&
+          waiting.map((w) => {
+            const c = w.changes as {
+              kind: keyof typeof LINE_KIND_LABEL;
+              description: string;
+              qtyMilli: number;
+            };
+            return (
+              <PendingRow
+                key={w.id}
+                title={c.description}
+                sub={`${LINE_KIND_LABEL[c.kind]} · by hand · ${formatQty(c.qtyMilli)}`}
+                state={w.state}
+              />
+            );
+          })}
         {prices && extra.length > 0 && (
           <li>
             <KeyValueRow
@@ -179,14 +198,23 @@ function MaterialSheet(props: {
     else
       add.mutate(
         {
-          jobId: job.id,
+          job,
           kind,
           description: description.trim(),
           qtyMilli: q!,
           unitCostPence: c,
           unitSellPence: p,
         },
-        { onSuccess: () => (toast.show(`Added to job ${job.number}`), onClose()) },
+        {
+          onSuccess: (r) => (
+            toast.show(
+              r.queued
+                ? `No signal: “${description.trim()}” is saved on this phone and will be added to job ${job.number}.`
+                : `Added to job ${job.number}`,
+            ),
+            onClose()
+          ),
+        },
       );
   };
 

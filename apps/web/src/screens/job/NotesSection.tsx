@@ -1,16 +1,20 @@
 import type { JobNoteDto } from '@lse/shared';
 import { useState } from 'react';
 import { useMe } from '../../api/hooks';
+import { usePendingAdds } from '../../offline';
 import { useAddNote, useDeleteNote, useNotes } from '../../api/jobDetail';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, ButtonRow, List, Section, StaticRow, TextAreaField } from '../../components/ui';
 import { formatDateTime } from '../syncFormat';
+import { PendingRow } from './PendingRow';
 
 /** Notes from the job: access codes, what was found, what's left to do. Newest first. */
-export function NotesSection({ jobId }: { jobId: string }) {
+export function NotesSection({ job }: { job: { id: string; number: string } }) {
+  const jobId = job.id;
   const me = useMe();
   const notes = useNotes(jobId);
+  const waiting = usePendingAdds(`/jobs/${jobId}/notes`);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<JobNoteDto | null>(null);
   const canRecord = !!me.data && me.data.role !== 'accountant';
@@ -20,8 +24,19 @@ export function NotesSection({ jobId }: { jobId: string }) {
   if (!canRecord && list.length === 0) return null;
 
   return (
-    <Section header="Notes" footer={list.length ? 'Everyone on the job sees these.' : undefined}>
+    <Section
+      header="Notes"
+      footer={list.length || waiting.length ? 'Everyone on the job sees these.' : undefined}
+    >
       <List label="Job notes">
+        {[...waiting].reverse().map((w) => (
+          <PendingRow
+            key={w.id}
+            title={<span className="note-body">{String(w.changes.body ?? '')}</span>}
+            sub={`${me.data?.user.name ?? 'You'} · ${formatDateTime(w.createdAt)}`}
+            state={w.state}
+          />
+        ))}
         {list.map((n) => {
           const body = (
             <span className="row__main">
@@ -57,7 +72,7 @@ export function NotesSection({ jobId }: { jobId: string }) {
           </li>
         )}
       </List>
-      {adding && <AddNoteSheet jobId={jobId} onClose={() => setAdding(false)} />}
+      {adding && <AddNoteSheet job={job} onClose={() => setAdding(false)} />}
       {deleting && (
         <DeleteNoteSheet jobId={jobId} note={deleting} onClose={() => setDeleting(null)} />
       )}
@@ -65,13 +80,31 @@ export function NotesSection({ jobId }: { jobId: string }) {
   );
 }
 
-function AddNoteSheet({ jobId, onClose }: { jobId: string; onClose: () => void }) {
+function AddNoteSheet({
+  job,
+  onClose,
+}: {
+  job: { id: string; number: string };
+  onClose: () => void;
+}) {
   const [body, setBody] = useState('');
-  const add = useAddNote(jobId);
+  const add = useAddNote();
   const toast = useToast();
   const save = () => {
     if (!body.trim() || add.isPending) return;
-    add.mutate(body, { onSuccess: () => (toast.show('Note added'), onClose()) });
+    add.mutate(
+      { job, body },
+      {
+        onSuccess: (r) => (
+          toast.show(
+            r.queued
+              ? `No signal: the note on job ${job.number} is saved on this phone and will sync.`
+              : 'Note added',
+          ),
+          onClose()
+        ),
+      },
+    );
   };
   return (
     <Sheet

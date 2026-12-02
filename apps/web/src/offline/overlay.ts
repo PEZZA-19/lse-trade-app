@@ -97,3 +97,24 @@ export const SYNC_STATE_LABEL: Record<SyncState, string> = {
   waiting: 'Waiting to sync',
   attention: 'Needs you in Sync',
 };
+
+/** A one-off add (time, material, note) still on this device, oldest first. */
+export interface PendingAdd {
+  id: string;
+  changes: Fields;
+  state: SyncState;
+  createdAt: string;
+}
+
+/** Unsent POSTs to exactly this path, e.g. `/jobs/<id>/notes`, to show as waiting rows. */
+export function pendingAdds(ops: readonly OutboxOp[], path: string): PendingAdd[] {
+  return [...ops]
+    .sort((a, b) => a.seq - b.seq)
+    .filter((op) => op.kind === 'action' && (op.method ?? 'POST') === 'POST' && op.path === path)
+    .map((op) => ({
+      id: op.id,
+      changes: op.changes,
+      state: op.status === 'pending' ? 'waiting' : 'attention',
+      createdAt: op.createdAt,
+    }));
+}

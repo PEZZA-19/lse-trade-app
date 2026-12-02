@@ -1037,7 +1037,9 @@ export function createApp(deps: AppDeps) {
   app.post('/api/jobs/:id/timesheets', async (c) => {
     const id = uuidParam(c);
     const input = parse(timesheetCreate, await jsonBody(c.req));
-    return c.json(await c.var.tx((tx) => jobDetail.addTimesheet(tx, c.var.auth, id, input)), 201);
+    return createdOnce(c, `job-timesheet:${id}:${JSON.stringify(input)}`, (tx) =>
+      jobDetail.addTimesheet(tx, c.var.auth, id, input),
+    );
   });
   app.patch('/api/timesheets/:id', async (c) => {
     const id = uuidParam(c);
@@ -1051,7 +1053,9 @@ export function createApp(deps: AppDeps) {
   app.post('/api/jobs/:id/lines', async (c) => {
     const id = uuidParam(c);
     const input = parse(jobLineCreate, await jsonBody(c.req));
-    return c.json(await c.var.tx((tx) => jobDetail.addJobLine(tx, c.var.auth, id, input)), 201);
+    return createdOnce(c, `job-line:${id}:${JSON.stringify(input)}`, (tx) =>
+      jobDetail.addJobLine(tx, c.var.auth, id, input),
+    );
   });
   app.patch('/api/job-lines/:id', async (c) => {
     const id = uuidParam(c);
@@ -1069,7 +1073,9 @@ export function createApp(deps: AppDeps) {
   app.post('/api/jobs/:id/notes', async (c) => {
     const id = uuidParam(c);
     const input = parse(jobNoteCreate, await jsonBody(c.req));
-    return c.json(await c.var.tx((tx) => jobDetail.addNote(tx, c.var.auth, id, input)), 201);
+    return createdOnce(c, `job-note:${id}:${JSON.stringify(input)}`, (tx) =>
+      jobDetail.addNote(tx, c.var.auth, id, input),
+    );
   });
   app.delete('/api/notes/:id', async (c) => {
     const id = uuidParam(c);
