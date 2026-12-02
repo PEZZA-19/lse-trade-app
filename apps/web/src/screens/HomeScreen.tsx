@@ -61,6 +61,10 @@ export function HomeScreen() {
   const toBook = (jobs.data?.items ?? []).filter(
     (j) => j.stage.systemKey === 'unassigned' || j.stage.systemKey === 'assigned',
   );
+  // Finished work waiting for its invoice: for people who do the invoicing.
+  const toInvoice = canSee(access, 'financials')
+    ? (jobs.data?.items ?? []).filter((j) => j.stage.systemKey === 'to_invoice')
+    : [];
   const firstName = me.data?.user.name.split(' ')[0];
   const waiting = useProposalCounts().data;
   const todo = useEnquiryCounts().data?.todo ?? 0;
@@ -200,6 +204,23 @@ export function HomeScreen() {
                       to={`/jobs/${j.id}`}
                       title={`${j.number} · ${j.title}`}
                       sub={[j.customerName, j.siteAddress].filter(Boolean).join(' · ')}
+                      meta={<StagePill stage={j.stage} />}
+                    />
+                  </li>
+                ))}
+              </List>
+            </Section>
+          )}
+
+          {toInvoice.length > 0 && (
+            <Section header="Ready to invoice" footer="Finished jobs waiting for their invoice.">
+              <List label="Jobs ready to invoice">
+                {toInvoice.slice(0, 5).map((j) => (
+                  <li key={j.id}>
+                    <LinkRow
+                      to={`/jobs/${j.id}`}
+                      title={`${j.number} · ${j.title}`}
+                      sub={j.customerName}
                       meta={<StagePill stage={j.stage} />}
                     />
                   </li>
