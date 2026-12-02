@@ -64,6 +64,8 @@ import {
   jobLineCreate,
   jobLineUpdate,
   jobNoteCreate,
+  jobTaskCreate,
+  jobTaskUpdate,
   photoUpload,
   supplierInput,
   supplierUpdate,
@@ -1150,6 +1152,26 @@ export function createApp(deps: AppDeps) {
   app.delete('/api/notes/:id', async (c) => {
     const id = uuidParam(c);
     return c.json(await c.var.tx((tx) => jobDetail.deleteNote(tx, c.var.auth, id)));
+  });
+  app.get('/api/jobs/:id/tasks', async (c) => {
+    const id = uuidParam(c);
+    return c.json(await c.var.tx((tx) => jobDetail.listTasks(tx, id)));
+  });
+  app.post('/api/jobs/:id/tasks', async (c) => {
+    const id = uuidParam(c);
+    const input = parse(jobTaskCreate, await jsonBody(c.req));
+    return createdOnce(c, `job-task:${id}:${JSON.stringify(input)}`, (tx) =>
+      jobDetail.addTasks(tx, c.var.auth, id, input),
+    );
+  });
+  app.patch('/api/tasks/:id', async (c) => {
+    const id = uuidParam(c);
+    const input = parse(jobTaskUpdate, await jsonBody(c.req));
+    return c.json(await c.var.tx((tx) => jobDetail.updateTask(tx, c.var.auth, id, input)));
+  });
+  app.delete('/api/tasks/:id', async (c) => {
+    const id = uuidParam(c);
+    return c.json(await c.var.tx((tx) => jobDetail.deleteTask(tx, c.var.auth, id)));
   });
   app.get('/api/jobs/:id/photos', async (c) => {
     const id = uuidParam(c);

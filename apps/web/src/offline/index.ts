@@ -50,8 +50,12 @@ export function initOffline(qc: QueryClient) {
           void qc.invalidateQueries({ queryKey: ['quotes'] });
           return;
         }
-        if (op.meta?.result === 'notes' || op.meta?.result === 'photos') {
-          // A note or photo added with no signal: the reply is the job's notes or photos.
+        if (
+          op.meta?.result === 'notes' ||
+          op.meta?.result === 'photos' ||
+          op.meta?.result === 'tasks'
+        ) {
+          // A note, photo or checklist change made with no signal: the reply is the whole list.
           qc.setQueryData([`job-${String(op.meta.result)}`, id], record);
           return;
         }

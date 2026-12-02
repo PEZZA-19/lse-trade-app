@@ -67,6 +67,33 @@ export const jobNoteCreate = z.object({
   body: z.string().trim().min(1, 'Write something').max(4000),
 });
 
+/** One task, or several pasted as lines (each line becomes a task). */
+export const jobTaskCreate = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, 'Write something')
+    .max(4000)
+    .transform((t) =>
+      t
+        .split(/\r?\n/)
+        .map((l) => l.replace(/^\s*(?:[-*•]|\[ ?\]|\d+[.)])\s*/, '').trim())
+        .filter(Boolean),
+    )
+    .pipe(
+      z
+        .array(z.string().max(300, 'Keep each task under 300 characters'))
+        .min(1, 'Write something')
+        .max(50, 'Up to 50 tasks at a time'),
+    ),
+});
+export const jobTaskUpdate = z
+  .object({
+    done: z.boolean().optional(),
+    text: z.string().trim().min(1, 'Write something').max(300).optional(),
+  })
+  .refine((v) => v.done !== undefined || v.text !== undefined, 'Nothing to change');
+
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const PHOTO_MAX_BYTES = 3_000_000;
 /** A photo resized on the device and sent as a data URL (one request, works through the outbox). */
@@ -163,6 +190,17 @@ export interface JobNoteDto {
   createdAt: string;
   /** Set when the writer has corrected it since. */
   editedAt: string | null;
+}
+
+/** A checklist item on a job. Anyone working on the job ticks it; ticks show who and when. */
+export interface JobTaskDto {
+  id: string;
+  text: string;
+  position: number;
+  createdBy: string;
+  createdByName: string;
+  doneAt: string | null;
+  doneByName: string | null;
 }
 
 export interface JobPhotoDto {

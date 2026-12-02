@@ -3,6 +3,8 @@ import {
   jobLineCreate,
   jobLineUpdate,
   jobNoteCreate,
+  jobTaskCreate,
+  jobTaskUpdate,
   photoUpload,
   sellFromCost,
   signedLineTotal,
@@ -10,6 +12,7 @@ import {
   timesheetUpdate,
   type JobLineDto,
   type JobNoteDto,
+  type JobTaskDto,
   type JobPhotoDto,
 } from '@lse/shared';
 import type { z } from 'zod';
@@ -34,9 +37,21 @@ export interface DemoPhoto {
   caption: string | null;
   createdAt: string;
 }
+export interface DemoTask {
+  id: string;
+  jobId: string;
+  text: string;
+  position: number;
+  createdBy: string;
+  createdAt: string;
+  doneAt: string | null;
+  doneBy: string | null;
+}
 export interface JobDetailDb {
   notes: DemoNote[];
   photos: DemoPhoto[];
+  /** Added in session 10: older saved demos don't have it yet. */
+  tasks?: DemoTask[];
 }
 export const freshJobDetail = (): JobDetailDb => ({ notes: [], photos: [] });
 
@@ -78,6 +93,20 @@ export function notesFor(c: JobDetailCtx, jobId: string): JobNoteDto[] {
       ...n,
       editedAt: n.editedAt ?? null,
       userName: name(c, n.userId),
+    }));
+}
+export function tasksFor(c: JobDetailCtx, jobId: string): JobTaskDto[] {
+  return (c.db.tasks ?? [])
+    .filter((t) => t.jobId === jobId)
+    .sort((a, b) => a.position - b.position)
+    .map((t) => ({
+      id: t.id,
+      text: t.text,
+      position: t.position,
+      createdBy: t.createdBy,
+      createdByName: name(c, t.createdBy),
+      doneAt: t.doneAt,
+      doneByName: t.doneBy ? name(c, t.doneBy) : null,
     }));
 }
 export function photosFor(c: JobDetailCtx, jobId: string): JobPhotoDto[] {
@@ -179,6 +208,30 @@ export function jobDetailRoute(
         invoiced: false,
       } as JobLineDto);
       return c.jobDetail(id);
+    }
+    if (sub === 'tasks') {
+      job(id);
+      if (method === 'GET') return tasksFor(c, id);
+      if (method === 'POST') {
+        const p = c.parse(jobTaskCreate, body);
+        const tasks = (c.db.tasks ??= []);
+        const next = tasks
+          .filter((t) => t.jobId === id)
+          .reduce((m, t) => Math.max(m, t.position + 1), 0);
+        p.text.forEach((text, i) =>
+          tasks.push({
+            id: c.uid(),
+            jobId: id,
+            text,
+            position: next + i,
+            createdBy: c.userId,
+            createdAt: c.now(),
+            doneAt: null,
+            doneBy: null,
+          }),
+        );
+        return tasksFor(c, id);
+      }
     }
     if (sub === 'notes') {
       job(id);
@@ -304,6 +357,20 @@ export function jobDetailRoute(
     n.body = c.parse(jobNoteCreate, body).body;
     n.editedAt = c.now();
     return notesFor(c, n.jobId);
+  }
+  if (a === 'tasks' && id && (method === 'PATCH' || method === 'DELETE')) {
+    const tasks = (c.db.tasks ??= []);
+    const t = tasks.find((x) => x.id === id) ?? c.fail(404, 'not_found', 'Task not found');
+    if (method === 'DELETE') tasks.splice(tasks.indexOf(t), 1);
+    else {
+      const p = c.parse(jobTaskUpdate, body);
+      if (p.text !== undefined) t.text = p.text;
+      if (p.done !== undefined && p.done !== !!t.doneAt) {
+        t.doneAt = p.done ? c.now() : null;
+        t.doneBy = p.done ? c.userId : null;
+      }
+    }
+    return tasksFor(c, t.jobId);
   }
   if (a === 'notes' && id && method === 'DELETE') {
     const n = c.db.notes.find((x) => x.id === id) ?? c.fail(404, 'not_found', 'Note not found');

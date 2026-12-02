@@ -3,6 +3,7 @@ import type {
   JobLineCreate,
   JobLineUpdate,
   JobNoteDto,
+  JobTaskDto,
   JobPhotoDto,
   PhotoUpload,
   TimesheetCreate,
@@ -49,7 +50,7 @@ function useJobAdd<V extends object>(
         meta,
       });
       if (r.status === 'queued') return { queued: true };
-      if (meta?.result === 'notes' || meta?.result === 'photos')
+      if (meta?.result === 'notes' || meta?.result === 'photos' || meta?.result === 'tasks')
         qc.setQueryData([`job-${meta.result}`, job.id], r.record);
       else {
         qc.setQueryData(keys.job(job.id), r.record);
@@ -113,5 +114,52 @@ export function useDeletePhoto(jobId: string) {
   return useMutation({
     mutationFn: (id: string) => api<JobPhotoDto[]>('DELETE', `/photos/${id}`),
     onSuccess: (p) => qc.setQueryData(['job-photos', jobId], p),
+  });
+}
+
+/* -------------------------------- checklist -------------------------------- */
+
+export const useTasks = (jobId: string) =>
+  useQuery({
+    queryKey: ['job-tasks', jobId],
+    queryFn: () => api<JobTaskDto[]>('GET', `/jobs/${jobId}/tasks`),
+  });
+/** One task, or one per line. Works with no signal (sent once when back online). */
+export const useAddTasks = () =>
+  useJobAdd<{ text: string }>((id) => `/jobs/${id}/tasks`, { result: 'tasks' });
+/**
+ * Tick or untick. With no signal the tick waits in the outbox (setting done again is harmless),
+ * and the list shows it ticked, marked as waiting, until it is sent.
+ */
+export function useTickTask(job: JobRef) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; done: boolean }): Promise<AddResult> => {
+      const r = await sendOrQueue<JobTaskDto[]>({
+        job,
+        method: 'PATCH',
+        path: `/tasks/${v.id}`,
+        body: { done: v.done },
+        meta: { result: 'tasks' },
+      });
+      if (r.status === 'queued') return { queued: true };
+      qc.setQueryData(['job-tasks', job.id], r.record);
+      return { queued: false };
+    },
+  });
+}
+export function useUpdateTask(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; text: string }) =>
+      api<JobTaskDto[]>('PATCH', `/tasks/${v.id}`, { text: v.text }),
+    onSuccess: (t) => qc.setQueryData(['job-tasks', jobId], t),
+  });
+}
+export function useDeleteTask(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<JobTaskDto[]>('DELETE', `/tasks/${id}`),
+    onSuccess: (t) => qc.setQueryData(['job-tasks', jobId], t),
   });
 }

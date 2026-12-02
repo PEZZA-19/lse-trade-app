@@ -3,6 +3,9 @@ import {
   sellFromCost,
   signedLineTotal,
   type JobNoteDto,
+  type JobTaskDto,
+  type jobTaskCreate,
+  type jobTaskUpdate,
   type JobPhotoDto,
   canSee,
   type MyTimeEntryDto,
@@ -400,6 +403,97 @@ export async function deleteNote(tx: Tx, auth: Auth, id: string) {
   await tx`DELETE FROM job_notes WHERE id = ${id}`;
   await audit(tx, auth, 'note_delete', 'job', n.jobId, { noteId: id });
   return listNotes(tx, n.jobId);
+}
+
+/* ------------------------------- checklist ------------------------------- */
+
+export async function listTasks(tx: Tx, jobId: string): Promise<JobTaskDto[]> {
+  await assertJobVisible(tx, jobId);
+  const rows = await tx<
+    {
+      id: string;
+      text: string;
+      position: number;
+      createdBy: string;
+      createdByName: string;
+      doneAt: Date | null;
+      doneByName: string | null;
+    }[]
+  >`
+    SELECT t.id, t.body AS text, t.position, t.created_by, cu.name AS created_by_name, t.done_at,
+           du.name AS done_by_name
+      FROM job_tasks t
+      JOIN users cu ON cu.id = t.created_by
+      LEFT JOIN users du ON du.id = t.done_by
+     WHERE t.job_id = ${jobId} ORDER BY t.position, t.created_at`;
+  return rows.map((r) => ({ ...r, doneAt: r.doneAt ? r.doneAt.toISOString() : null }));
+}
+
+/** Adds one task, or one per line when several are pasted, at the end of the list. */
+export async function addTasks(
+  tx: Tx,
+  auth: Auth,
+  jobId: string,
+  input: z.output<typeof jobTaskCreate>,
+) {
+  assertCanRecord(auth);
+  await lockJob(tx, jobId);
+  const [pos] = await tx<{ next: number }[]>`
+    SELECT COALESCE(max(position) + 1, 0)::int AS next FROM job_tasks WHERE job_id = ${jobId}`;
+  const rows = input.text.map((body, i) => ({
+    tenant_id: auth.tenantId,
+    job_id: jobId,
+    position: (pos?.next ?? 0) + i,
+    body,
+    created_by: auth.userId,
+  }));
+  await tx`INSERT INTO job_tasks ${tx(rows)}`;
+  await audit(tx, auth, 'task_add', 'job', jobId, { count: rows.length });
+  return listTasks(tx, jobId);
+}
+
+/**
+ * Tick, untick or reword a task. Ticking is for anyone working on the job (setting it again is
+ * harmless, so a tick sent twice from the outbox is fine); rewording is for whoever added it or
+ * the owner.
+ */
+export async function updateTask(
+  tx: Tx,
+  auth: Auth,
+  id: string,
+  input: z.output<typeof jobTaskUpdate>,
+) {
+  assertCanRecord(auth);
+  const [t] = await tx<
+    { jobId: string; createdBy: string; body: string; doneAt: Date | null }[]
+  >`SELECT job_id, created_by, body, done_at FROM job_tasks WHERE id = ${id} FOR UPDATE`;
+  if (!t) throw notFound('Task');
+  await assertJobVisible(tx, t.jobId);
+  if (input.text !== undefined && input.text !== t.body) {
+    if (!isOwner(auth) && t.createdBy !== auth.userId)
+      throw new AppError(403, 'not_yours', 'You can only reword tasks you added.');
+    await tx`UPDATE job_tasks SET body = ${input.text} WHERE id = ${id}`;
+  }
+  if (input.done !== undefined && input.done !== !!t.doneAt) {
+    if (input.done)
+      await tx`UPDATE job_tasks SET done_at = now(), done_by = ${auth.userId} WHERE id = ${id}`;
+    else await tx`UPDATE job_tasks SET done_at = NULL, done_by = NULL WHERE id = ${id}`;
+    await audit(tx, auth, input.done ? 'task_done' : 'task_undone', 'job', t.jobId, { taskId: id });
+  }
+  return listTasks(tx, t.jobId);
+}
+
+export async function deleteTask(tx: Tx, auth: Auth, id: string) {
+  assertCanRecord(auth);
+  const [t] = await tx<{ jobId: string; createdBy: string }[]>`
+    SELECT job_id, created_by FROM job_tasks WHERE id = ${id} FOR UPDATE`;
+  if (!t) throw notFound('Task');
+  await assertJobVisible(tx, t.jobId);
+  if (!isOwner(auth) && t.createdBy !== auth.userId)
+    throw new AppError(403, 'not_yours', 'You can only remove tasks you added.');
+  await tx`DELETE FROM job_tasks WHERE id = ${id}`;
+  await audit(tx, auth, 'task_delete', 'job', t.jobId, { taskId: id });
+  return listTasks(tx, t.jobId);
 }
 
 /* -------------------------------- photos -------------------------------- */

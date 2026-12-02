@@ -17,6 +17,7 @@ import { QuoteVsActual } from './job/QuoteVsActual';
 import { TimeSection } from './job/TimeSection';
 import { MaterialsSection } from './job/MaterialsSection';
 import { NotesSection } from './job/NotesSection';
+import { TasksSection } from './job/TasksSection';
 import { PhotosSection } from './job/PhotosSection';
 import { NewJobSheet } from './sheets/NewJobSheet';
 import { EditJobSheet, PLACE_LABEL as PLACE } from './job/EditJobSheet';
@@ -406,6 +407,8 @@ export function JobScreen() {
           </List>
         </Section>
       )}
+
+      <TasksSection job={j} />
 
       <MaterialsSection job={j} />
 
