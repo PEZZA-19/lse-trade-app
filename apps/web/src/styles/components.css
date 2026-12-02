@@ -3005,3 +3005,35 @@ a.btn {
   padding: 10px 12px;
   cursor: pointer;
 }
+
+/* Customer sign-off: a white pad that stays white in dark mode (it's saved as a picture). */
+.signature {
+  position: relative;
+  margin: 0 20px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--separator);
+  background: #fff;
+}
+.signature__pad {
+  display: block;
+  width: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.signature__hint {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  color: #6b6b70;
+  font-size: 15px;
+  pointer-events: none;
+}
+.signature__hint::before {
+  content: '✕ ';
+}
+.signature__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 4px 12px var(--space-3);
+}

@@ -9,6 +9,7 @@ import { useToast } from '../../components/Toast';
 import { Button, ButtonRow, List, Section, TextField } from '../../components/ui';
 import { resizePhoto } from '../../lib/photos';
 import { formatDateTime } from '../syncFormat';
+import { SignatureSheet } from './SignatureSheet';
 
 type Picked = { dataUrl: string; width: number; height: number };
 
@@ -25,6 +26,7 @@ export function PhotosSection({ job }: { job: { id: string; number: string } }) 
   const [picked, setPicked] = useState<Picked | null>(null);
   const [viewing, setViewing] = useState<JobPhotoDto | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
+  const [signing, setSigning] = useState(false);
   const canRecord = !!me.data && me.data.role !== 'accountant';
   const list = photos.data ?? [];
   if (!canRecord && list.length === 0 && waiting.length === 0) return null;
@@ -97,6 +99,14 @@ export function PhotosSection({ job }: { job: { id: string; number: string } }) 
               />
             </li>
           )}
+          {canRecord && (
+            <li>
+              <ButtonRow
+                onClick={() => setSigning(true)}
+                title={<span className="row-action">Customer Sign-off…</span>}
+              />
+            </li>
+          )}
         </List>
       )}
       <input
@@ -110,6 +120,7 @@ export function PhotosSection({ job }: { job: { id: string; number: string } }) 
           e.target.value = '';
         }}
       />
+      {signing && <SignatureSheet job={job} onClose={() => setSigning(false)} />}
       {picked && <UploadSheet job={job} picked={picked} onClose={() => setPicked(null)} />}
       {viewing && (
         <PhotoViewer
