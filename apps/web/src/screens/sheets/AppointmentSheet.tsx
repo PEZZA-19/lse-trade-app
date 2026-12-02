@@ -1,7 +1,8 @@
 import type { AppointmentListItemDto } from '@lse/shared';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ApiError } from '../../api/client';
 import {
+  useAppointments,
   useCreateAppointment,
   useDeleteAppointment,
   useJobs,
@@ -12,7 +13,17 @@ import {
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, List, Section, SelectField, TextField } from '../../components/ui';
-import { addMinutes, formatDayShort, fromInputs, toDateInput, toTimeInput } from '../../lib/dates';
+import { findClashes } from '../../lib/clashes';
+import {
+  addDays,
+  addMinutes,
+  formatDayShort,
+  formatRange,
+  fromInputs,
+  startOfDay,
+  toDateInput,
+  toTimeInput,
+} from '../../lib/dates';
 
 export type AppointmentSheetState =
   | { mode: 'create'; job?: { id: string; number: string; title: string }; start?: Date }
@@ -63,6 +74,19 @@ function Inner({ state, onClose }: { state: AppointmentSheetState; onClose: () =
   const timeError =
     startsAt && endsAt && endsAt <= startsAt ? 'The end must be after the start' : undefined;
   const ready = !!startsAt && !!endsAt && !timeError && (!needsJob || !!jobId);
+  // That person's other bookings that day (from the cached Schedule too, so it works offline).
+  const day = useMemo(() => startOfDay(fromInputs(date, '00:00') ?? new Date()), [date]);
+  const dayAppointments = useAppointments(day, addDays(day, 1));
+  const clashes =
+    startsAt && endsAt && !timeError
+      ? findClashes(dayAppointments.data ?? [], {
+          userId: userId || null,
+          startsAt,
+          endsAt,
+          exceptId: editing?.id,
+        })
+      : [];
+  const whoName = members.data?.find((m) => m.userId === userId)?.name ?? 'They';
   const error = create.error ?? move.error ?? remove.error;
   const fields = error instanceof ApiError ? error.fields : {};
   const busy = create.isPending || move.isPending || remove.isPending;
@@ -197,6 +221,19 @@ function Inner({ state, onClose }: { state: AppointmentSheetState; onClose: () =
             </SelectField>
           </List>
         </Section>
+        {clashes.length > 0 && (
+          <p className="readiness" role="status" data-testid="clash-warning">
+            <strong>Double booking.</strong> {whoName} is already booked{' '}
+            {clashes
+              .map(
+                (x) =>
+                  `${formatRange(x.startsAt, x.endsAt)} on job ${x.jobNumber}` +
+                  (x.jobTitle ? ` (${x.jobTitle})` : ''),
+              )
+              .join(' and ')}
+            . You can still {editing ? 'save' : 'book'} it.
+          </p>
+        )}
         {error && !Object.keys(fields).length && (
           <p className="readiness" role="alert">
             {error.message}
