@@ -94,3 +94,71 @@ test('after a reload with no signal, unsent changes still show: stage on the lis
     })
     .toBe('On Hold/1');
 });
+
+test('after a reload with no signal, a changed site and a waiting photo still show', async ({
+  page,
+  context,
+}) => {
+  await signInThroughUi(page);
+  const session = await (await page.request.get('/api/auth/session')).json();
+  const headers = { 'x-csrf-token': session.csrfToken as string };
+  const stamp = Date.now();
+  const cust = await (
+    await page.request.post('/api/customers', {
+      data: {
+        name: `PWA Site ${stamp}`,
+        sites: [{ address: 'La Rue, Sark' }, { label: 'Shed', address: 'Le Port, Sark' }],
+      },
+      headers,
+    })
+  ).json();
+  const job = await (
+    await page.request.post('/api/jobs', {
+      data: { customerId: cust.id, siteId: cust.sites[0].id, title: 'Shed lights' },
+      headers,
+    })
+  ).json();
+  await page.goto(`/jobs/${job.id}`);
+  await expect(page.getByRole('heading', { name: `Job ${job.number}` })).toBeVisible();
+  await page
+    .waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 15000 })
+    .catch(() => {});
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, {
+    timeout: 15000,
+  });
+  await expect(page.getByRole('heading', { name: `Job ${job.number}` })).toBeVisible();
+
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Edit Job' });
+  await sheet.locator('select').first().selectOption({ label: 'Shed · Le Port, Sark' });
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/is saved on this phone/)).toBeVisible();
+  await page.getByTestId('photo-input').setInputFiles({
+    name: 'board.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  const add = page.getByRole('dialog', { name: 'Add Photo' });
+  await add.getByLabel('Caption').fill('Board');
+  await add.getByRole('button', { name: 'Upload' }).click();
+  await expect(page.getByTestId('pending-photo')).toHaveCount(1);
+  await page.waitForTimeout(1500); // the cache is written to the device about once a second
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: `Job ${job.number}` })).toBeVisible();
+  await expect(page.getByText(`PWA Site ${stamp} · Le Port, Sark`)).toBeVisible();
+  await expect(page.getByRole('img', { name: /Board: Waiting/ })).toBeVisible();
+
+  await context.setOffline(false);
+  await expect
+    .poll(async () => (await (await page.request.get(`/api/jobs/${job.id}/photos`)).json()).length)
+    .toBe(1);
+  expect((await (await page.request.get(`/api/jobs/${job.id}`)).json()).siteId).toBe(
+    cust.sites[1].id,
+  );
+});

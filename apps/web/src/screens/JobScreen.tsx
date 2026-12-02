@@ -20,7 +20,15 @@ import { PhotosSection } from './job/PhotosSection';
 import { EditJobSheet, PLACE_LABEL as PLACE } from './job/EditJobSheet';
 import { useParams } from 'react-router';
 import { canSee } from '@lse/shared';
-import { useAccess, useJob, useJobStages, useMe, useMembers, usePricesVisible } from '../api/hooks';
+import {
+  useAccess,
+  useCustomer,
+  useJob,
+  useJobStages,
+  useMe,
+  useMembers,
+  usePricesVisible,
+} from '../api/hooks';
 import { usePendingEdits } from '../offline';
 import { overlayJob, SYNC_STATE_LABEL } from '../offline/overlay';
 import { StageDot, StagePicker, StagePill, useChangeStage } from '../components/Stage';
@@ -57,6 +65,10 @@ export function JobScreen() {
   const [booking, setBooking] = useState<AppointmentSheetState | null>(null);
   const { change, pendingId, set } = useChangeStage();
   const edit = usePendingEdits('job').get(id);
+  // Loaded with the job so it's on the phone for later with no signal: the Edit sheet lists
+  // its sites, and a site changed offline shows its address from here.
+  const customer = useCustomer(job.data?.customerId ?? '');
+  const siteEdited = !!edit && 'siteId' in edit.changes;
 
   if (job.isPending)
     return (
@@ -76,7 +88,14 @@ export function JobScreen() {
       </Page>
     );
   // Edits still on this device show over the cached copy (also after a reload with no signal).
-  const j = overlayJob(job.data, edit, stages.data);
+  const overlaid = overlayJob(job.data, edit, stages.data);
+  const j =
+    siteEdited && overlaid.siteId !== job.data.site?.id
+      ? {
+          ...overlaid,
+          site: customer.data?.sites.find((s) => s.id === overlaid.siteId) ?? null,
+        }
+      : overlaid;
   const quoted = j.lines.filter((l) => l.source === 'quote');
   const pending = pendingId === j.id ? set.variables?.stage : undefined;
   // The job's own stage is always listed, even before the stage list has loaded.

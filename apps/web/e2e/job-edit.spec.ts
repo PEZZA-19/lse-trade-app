@@ -44,9 +44,11 @@ test('edit a job’s title, site, place and description; offline it waits and sy
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   sheet = page.getByRole('dialog', { name: 'Edit Job' });
   await sheet.getByLabel('Title', { exact: true }).fill('Fault find: shed and barn');
+  await sheet.locator('select').first().selectOption({ label: 'La Rue, Sark' });
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(`No signal: job ${job.number} is saved on this phone`)).toBeVisible();
   await expect(page.getByText('Fault find: shed and barn').first()).toBeVisible();
+  await expect(page.getByText(`Job Edit ${stamp} · La Rue, Sark · Guernsey`)).toBeVisible();
   let saved = await (await page.request.get(`/api/jobs/${job.id}`)).json();
   expect(saved.title).toBe('Fault find: shed lights');
   await context.setOffline(false);
@@ -57,7 +59,7 @@ test('edit a job’s title, site, place and description; offline it waits and sy
     .toBe('Fault find: shed and barn');
   saved = await (await page.request.get(`/api/jobs/${job.id}`)).json();
   expect(saved).toMatchObject({
-    siteId: cust.sites[1].id,
+    siteId: cust.sites[0].id,
     placeOfWork: 'guernsey',
     description: 'Trips when it rains',
   });
