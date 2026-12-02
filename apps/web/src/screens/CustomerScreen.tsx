@@ -1,7 +1,13 @@
-import { CONTACT_ROLE_LABELS, formatPence } from '@lse/shared';
+import {
+  CONTACT_ROLE_LABELS,
+  formatMarkup,
+  formatPence,
+  type ContactDto,
+  type SiteDto,
+} from '@lse/shared';
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import { useCustomer } from '../api/hooks';
+import { useCustomer, useMe } from '../api/hooks';
 import { IconCustomers, IconMail, IconPhone, IconPlusCircle } from '../components/icons';
 import {
   Button,
@@ -21,12 +27,18 @@ import { StagePill } from '../components/Stage';
 import { NewJobSheet } from './sheets/NewJobSheet';
 import { NewQuoteSheet } from './sheets/NewQuoteSheet';
 import { AddContactSheet, AddSiteSheet } from './sheets/SiteContactSheets';
+import { EditContactSheet, EditCustomerSheet, EditSiteSheet } from './sheets/CustomerEditSheets';
 
 export function CustomerScreen() {
   const { id = '' } = useParams();
   const customer = useCustomer(id);
-  const [sheet, setSheet] = useState<'quote' | 'job' | 'site' | 'contact' | null>(null);
+  const [sheet, setSheet] = useState<'quote' | 'job' | 'site' | 'contact' | 'edit' | null>(null);
+  const [editSite, setEditSite] = useState<SiteDto | null>(null);
+  const [editContact, setEditContact] = useState<ContactDto | null>(null);
   const close = () => setSheet(null);
+  const role = useMe().data?.role;
+  // The accountant reads; subcontractors only see their jobs (the API refuses both).
+  const canEdit = !!role && role !== 'accountant' && role !== 'subcontractor';
 
   if (customer.isPending)
     return (
@@ -50,7 +62,17 @@ export function CustomerScreen() {
     c.sites.find((s) => s.id === siteId)?.label ?? c.sites.find((s) => s.id === siteId)?.address;
 
   return (
-    <Page title={c.name} back={{ label: 'Customers', to: '/customers' }}>
+    <Page
+      title={c.name}
+      back={{ label: 'Customers', to: '/customers' }}
+      actions={
+        canEdit ? (
+          <Button variant="plain" onClick={() => setSheet('edit')}>
+            Edit
+          </Button>
+        ) : undefined
+      }
+    >
       <div className="action-bar">
         <Button large block onClick={() => setSheet('quote')}>
           New quote
@@ -85,7 +107,17 @@ export function CustomerScreen() {
           </li>
           {c.markupBp && (
             <li>
-              <KeyValueRow label="Markup" value={`${c.markupBp / 10000}×`} />
+              <KeyValueRow label="Markup" value={`${formatMarkup(c.markupBp)}×`} />
+            </li>
+          )}
+          {c.notes && (
+            <li>
+              <StaticRow>
+                <span className="row__main">
+                  <span className="row__sub">Notes</span>
+                  <span className="row__title note-body">{c.notes}</span>
+                </span>
+              </StaticRow>
             </li>
           )}
         </List>
@@ -117,52 +149,79 @@ export function CustomerScreen() {
 
       <Section header="Sites">
         <List>
-          {c.sites.map((s) => (
-            <li key={s.id}>
-              <StaticRow>
-                <span className="row__main">
-                  <span className="row__title">{s.label ?? s.address}</span>
-                  {s.label && <span className="row__sub">{s.address}</span>}
-                </span>
-              </StaticRow>
+          {c.sites.map((s) => {
+            const sub = [s.label ? s.address : null, s.notes].filter(Boolean).join(' · ');
+            return (
+              <li key={s.id}>
+                {canEdit ? (
+                  <ButtonRow
+                    onClick={() => setEditSite(s)}
+                    title={s.label ?? s.address}
+                    sub={sub || undefined}
+                    chevron
+                  />
+                ) : (
+                  <StaticRow>
+                    <span className="row__main">
+                      <span className="row__title">{s.label ?? s.address}</span>
+                      {sub && <span className="row__sub">{sub}</span>}
+                    </span>
+                  </StaticRow>
+                )}
+              </li>
+            );
+          })}
+          {canEdit && (
+            <li>
+              <ButtonRow
+                onClick={() => setSheet('site')}
+                lead={<IconPlusCircle width={22} height={22} color="var(--accent)" />}
+                title={<span style={{ color: 'var(--accent)' }}>Add site</span>}
+              />
             </li>
-          ))}
-          <li>
-            <ButtonRow
-              onClick={() => setSheet('site')}
-              lead={<IconPlusCircle width={22} height={22} color="var(--accent)" />}
-              title={<span style={{ color: 'var(--accent)' }}>Add site</span>}
-            />
-          </li>
+          )}
         </List>
       </Section>
 
       <Section header="Contacts">
         <List>
-          {c.contacts.map((p) => (
-            <li key={p.id}>
-              <StaticRow>
-                <span className="row__main">
-                  <span className="row__title">{p.name}</span>
-                  <span className="row__sub">
-                    {[p.phone, p.email, p.siteId ? siteName(p.siteId) : null]
-                      .filter(Boolean)
-                      .join(' · ') || 'No details'}
-                  </span>
-                </span>
-                <span className="row__meta">
-                  <Pill tone="grey">{CONTACT_ROLE_LABELS[p.role]}</Pill>
-                </span>
-              </StaticRow>
+          {c.contacts.map((p) => {
+            const sub =
+              [p.phone, p.email, p.siteId ? siteName(p.siteId) : null]
+                .filter(Boolean)
+                .join(' · ') || 'No details';
+            const meta = <Pill tone="grey">{CONTACT_ROLE_LABELS[p.role]}</Pill>;
+            return (
+              <li key={p.id}>
+                {canEdit ? (
+                  <ButtonRow
+                    onClick={() => setEditContact(p)}
+                    title={p.name}
+                    sub={sub}
+                    meta={meta}
+                    chevron
+                  />
+                ) : (
+                  <StaticRow>
+                    <span className="row__main">
+                      <span className="row__title">{p.name}</span>
+                      <span className="row__sub">{sub}</span>
+                    </span>
+                    <span className="row__meta">{meta}</span>
+                  </StaticRow>
+                )}
+              </li>
+            );
+          })}
+          {canEdit && (
+            <li>
+              <ButtonRow
+                onClick={() => setSheet('contact')}
+                lead={<IconPlusCircle width={22} height={22} color="var(--accent)" />}
+                title={<span style={{ color: 'var(--accent)' }}>Add contact</span>}
+              />
             </li>
-          ))}
-          <li>
-            <ButtonRow
-              onClick={() => setSheet('contact')}
-              lead={<IconPlusCircle width={22} height={22} color="var(--accent)" />}
-              title={<span style={{ color: 'var(--accent)' }}>Add contact</span>}
-            />
-          </li>
+          )}
         </List>
       </Section>
 
@@ -204,6 +263,15 @@ export function CustomerScreen() {
         </Section>
       )}
 
+      {sheet === 'edit' && <EditCustomerSheet customer={c} onClose={close} />}
+      {editSite && <EditSiteSheet site={editSite} onClose={() => setEditSite(null)} />}
+      {editContact && (
+        <EditContactSheet
+          contact={editContact}
+          sites={c.sites}
+          onClose={() => setEditContact(null)}
+        />
+      )}
       <NewQuoteSheet open={sheet === 'quote'} onClose={close} customerId={c.id} />
       <NewJobSheet open={sheet === 'job'} onClose={close} customerId={c.id} />
       <AddSiteSheet open={sheet === 'site'} onClose={close} customerId={c.id} />

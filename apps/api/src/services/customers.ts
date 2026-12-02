@@ -8,7 +8,7 @@ import type {
 } from '@lse/shared';
 import type { z } from 'zod';
 import type { Tx } from '../db/client';
-import { invalid, notFound } from '../lib/errors';
+import { assertVersion, invalid, notFound } from '../lib/errors';
 import { isoNN, type Auth } from '../lib/types';
 import { canSee } from '@lse/shared';
 import { accessOf } from './access';
@@ -135,7 +135,13 @@ export async function updateCustomer(
   auth: Auth,
   id: string,
   input: z.output<typeof customerUpdate>,
+  expectedVersion?: number,
 ): Promise<CustomerDetailDto> {
+  const [current] = await tx<
+    { version: number }[]
+  >`SELECT version FROM customers WHERE id = ${id} FOR UPDATE`;
+  if (!current) throw notFound('Customer');
+  await assertVersion(expectedVersion, current.version, () => getCustomer(tx, id, auth));
   const patch: Record<string, unknown> = {};
   if (input.name !== undefined) patch.name = input.name;
   if (input.email !== undefined) patch.email = input.email;

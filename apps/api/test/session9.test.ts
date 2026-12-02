@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { addMember, adminSql } from './helpers';
+import { client, clientFor, seedCustomer, type Client } from './api-helpers';
+
+async function member(c: Client, role: 'staff' | 'subcontractor' | 'accountant') {
+  const email = await addMember(c.tenantId, role);
+  const [u] = await adminSql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`;
+  return { id: u!.id, client: () => clientFor(email, { tenantId: c.tenantId, userId: u!.id }) };
+}
+
+describe('editing a customer, their sites and contacts', () => {
+  it('saves the changed fields and refuses a stale If-Match with the current copy', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const r = await c.req(
+      'PATCH',
+      `/api/customers/${cust.id}`,
+      { name: 'Seigneurie Farm Ltd', phone: '01481 000000', billingAddress: 'PO Box 1, Sark' },
+      { 'if-match': String(cust.version) },
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({
+      name: 'Seigneurie Farm Ltd',
+      phone: '01481 000000',
+      billingAddress: 'PO Box 1, Sark',
+      email: 'farm@example.com',
+    });
+    expect(r.body.version).toBeGreaterThan(cust.version);
+    // Someone else saved meanwhile: 409 with what's there now, and nothing changes.
+    const stale = await c.req(
+      'PATCH',
+      `/api/customers/${cust.id}`,
+      { name: 'Old copy' },
+      { 'if-match': String(cust.version) },
+    );
+    expect(stale.status).toBe(409);
+    expect(stale.body.error.details.current.name).toBe('Seigneurie Farm Ltd');
+    // Clearing an optional field.
+    const cleared = await c.req('PATCH', `/api/customers/${cust.id}`, { phone: '' });
+    expect(cleared.body.phone).toBeNull();
+    const missing = await c.req('PATCH', `/api/customers/${crypto.randomUUID()}`, { name: 'X' });
+    expect(missing.status).toBe(404);
+  });
+
+  it('edits a site and a contact, and deletes a contact', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const site = cust.sites[0];
+    const s = await c.req('PATCH', `/api/sites/${site.id}`, {
+      label: 'Main barn',
+      notes: 'Gate code 1234',
+    });
+    expect(s.status).toBe(200);
+    expect(s.body).toMatchObject({
+      label: 'Main barn',
+      address: site.address,
+      notes: 'Gate code 1234',
+    });
+    const p = await c.req('POST', `/api/customers/${cust.id}/contacts`, {
+      name: 'Ann',
+      role: 'site_contact',
+    });
+    expect(p.status).toBe(201);
+    const e = await c.req('PATCH', `/api/contacts/${p.body.id}`, {
+      name: 'Ann Le Page',
+      phone: '07781 000000',
+      siteId: site.id,
+      role: 'bill_payer',
+    });
+    expect(e.status, JSON.stringify(e.body)).toBe(200);
+    expect(e.body).toMatchObject({ name: 'Ann Le Page', siteId: site.id, role: 'bill_payer' });
+    expect((await c.req('DELETE', `/api/contacts/${p.body.id}`)).status).toBe(204);
+    expect((await c.req('GET', `/api/customers/${cust.id}`)).body.contacts).toHaveLength(0);
+  });
+
+  it('field workers change details but not markup; accountants and subcontractors change nothing', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const field = await member(c, 'staff');
+    await c.req('PUT', `/api/team/${field.id}/access`, { isAdmin: false, areas: [] });
+    const f = await field.client();
+    expect(
+      (await f.req('PATCH', `/api/customers/${cust.id}`, { phone: '01481 111111' })).status,
+    ).toBe(200);
+    const markup = await f.req('PATCH', `/api/customers/${cust.id}`, { markupBp: 12500 });
+    expect(markup.status).toBe(403);
+    // Office staff (they see prices) may set it.
+    const office = await (await member(c, 'staff')).client();
+    const ok = await office.req('PATCH', `/api/customers/${cust.id}`, { markupBp: 12500 });
+    expect(ok.status).toBe(200);
+    expect(ok.body.markupBp).toBe(12500);
+
+    for (const role of ['accountant', 'subcontractor'] as const) {
+      const m = await (await member(c, role)).client();
+      expect((await m.req('PATCH', `/api/customers/${cust.id}`, { name: 'No' })).status, role).toBe(
+        403,
+      );
+      expect(
+        (await m.req('PATCH', `/api/sites/${cust.sites[0].id}`, { label: 'No' })).status,
+        role,
+      ).toBe(403);
+      expect(
+        (await m.req('POST', `/api/customers/${cust.id}/contacts`, { name: 'No' })).status,
+        role,
+      ).toBe(403);
+    }
+    const after = (await c.req('GET', `/api/customers/${cust.id}`)).body;
+    expect(after).toMatchObject({
+      name: 'Seigneurie Farm',
+      phone: '01481 111111',
+      markupBp: 12500,
+    });
+  });
+});
+
+describe('editing a job', () => {
+  it('owner and staff change the title, description, site and place; others only the stage', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const other = await c.req('POST', `/api/customers/${cust.id}/sites`, {
+      address: 'Le Port, Sark',
+    });
+    const j = (await c.req('POST', '/api/jobs', { customerId: cust.id, title: 'Rewire' })).body;
+    const r = await c.req(
+      'PATCH',
+      `/api/jobs/${j.id}`,
+      {
+        title: 'Rewire barn',
+        description: 'Two circuits',
+        siteId: other.body.id,
+        placeOfWork: 'guernsey',
+      },
+      { 'if-match': String(j.version) },
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({
+      title: 'Rewire barn',
+      description: 'Two circuits',
+      siteId: other.body.id,
+      placeOfWork: 'guernsey',
+    });
+    expect(r.body.site.address).toBe('Le Port, Sark');
+    // Another customer's site is refused.
+    const elsewhere = await seedCustomer(c, { name: 'Other Farm' });
+    const bad = await c.req('PATCH', `/api/jobs/${j.id}`, { siteId: elsewhere.sites[0].id });
+    expect(bad.status).toBe(422);
+
+    for (const role of ['accountant', 'subcontractor'] as const) {
+      const m = await member(c, role);
+      if (role === 'subcontractor')
+        await c.req('POST', `/api/jobs/${j.id}/assignees`, { userId: m.id });
+      const s = await m.client();
+      const refused = await s.req('PATCH', `/api/jobs/${j.id}`, { title: 'Changed' });
+      expect(refused.status, role).toBe(403);
+      const stage = await s.req('PATCH', `/api/jobs/${j.id}`, { stageKey: 'in_progress' });
+      expect(stage.status, `${role} stage ${JSON.stringify(stage.body)}`).toBe(200);
+    }
+    expect((await c.req('GET', `/api/jobs/${j.id}`)).body.title).toBe('Rewire barn');
+  });
+});

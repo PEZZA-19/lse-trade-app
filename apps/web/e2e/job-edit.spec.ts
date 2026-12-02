@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+
+test('edit a job’s title, site, place and description; offline it waits and syncs', async ({
+  page,
+  context,
+}) => {
+  const session = await (await page.request.get('/api/auth/session')).json();
+  const headers = { 'x-csrf-token': session.csrfToken as string };
+  const stamp = Date.now();
+  const cust = await (
+    await page.request.post('/api/customers', {
+      data: {
+        name: `Job Edit ${stamp}`,
+        sites: [{ address: 'La Rue, Sark' }, { label: 'Shed', address: 'Le Port, Sark' }],
+      },
+      headers,
+    })
+  ).json();
+  const job = await (
+    await page.request.post('/api/jobs', {
+      data: { customerId: cust.id, siteId: cust.sites[0].id, title: 'Fault find' },
+      headers,
+    })
+  ).json();
+
+  await page.goto(`/jobs/${job.id}`);
+  await expect(page.getByRole('heading', { name: `Job ${job.number}` })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  let sheet = page.getByRole('dialog', { name: 'Edit Job' });
+  await sheet.getByLabel('What’s the job?').fill('');
+  await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await sheet.getByLabel('What’s the job?').fill('Fault find: shed lights');
+  await sheet.locator('select').first().selectOption({ label: 'Shed · Le Port, Sark' });
+  await sheet.locator('select').nth(1).selectOption({ label: 'Guernsey' });
+  await sheet.getByLabel('Description').fill('Trips when it rains');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(`Job ${job.number} saved`)).toBeVisible();
+  await expect(page.getByText('Fault find: shed lights').first()).toBeVisible();
+  await expect(page.getByText(`Job Edit ${stamp} · Le Port, Sark · Guernsey`)).toBeVisible();
+  await expect(page.getByText('Trips when it rains')).toBeVisible();
+
+  // No signal: saved on the phone, shown at once, sent when back online.
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  sheet = page.getByRole('dialog', { name: 'Edit Job' });
+  await sheet.getByLabel('What’s the job?').fill('Fault find: shed and barn');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(`No signal: job ${job.number} is saved on this phone`)).toBeVisible();
+  await expect(page.getByText('Fault find: shed and barn').first()).toBeVisible();
+  let saved = await (await page.request.get(`/api/jobs/${job.id}`)).json();
+  expect(saved.title).toBe('Fault find: shed lights');
+  await context.setOffline(false);
+  await expect
+    .poll(async () => (await (await page.request.get(`/api/jobs/${job.id}`)).json()).title, {
+      timeout: 15_000,
+    })
+    .toBe('Fault find: shed and barn');
+  saved = await (await page.request.get(`/api/jobs/${job.id}`)).json();
+  expect(saved).toMatchObject({
+    siteId: cust.sites[1].id,
+    placeOfWork: 'guernsey',
+    description: 'Trips when it rains',
+  });
+});

@@ -948,6 +948,32 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
     }
   }
 
+  if (a === 'sites' && id && method === 'PATCH') {
+    const site = db!.sites.find((x) => x.id === id) ?? notFound('Site');
+    const input = parse(siteInput.partial(), body);
+    Object.assign(
+      site,
+      Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
+    );
+    return site;
+  }
+  if (a === 'contacts' && id) {
+    const p = db!.contacts.find((x) => x.id === id) ?? notFound('Contact');
+    if (method === 'PATCH') {
+      const input = parse(contactInput.partial(), body);
+      if (input.siteId) checkSite(input.siteId, p.customerId);
+      Object.assign(
+        p,
+        Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
+      );
+      return p;
+    }
+    if (method === 'DELETE') {
+      db!.contacts = db!.contacts.filter((x) => x.id !== id);
+      return null;
+    }
+  }
+
   if (a === 'quotes') {
     if (method === 'GET' && !id) {
       const status = query.get('status');

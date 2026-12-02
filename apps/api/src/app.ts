@@ -385,34 +385,52 @@ export function createApp(deps: AppDeps) {
     const id = uuidParam(c);
     return c.json(await c.var.tx((tx) => customers.getCustomer(tx, id, c.var.auth)));
   });
+  /**
+   * Changing a customer's details, sites and contacts: everyone who records work, except the
+   * accountant (reads only) and subcontractors (they only see the jobs they're on). A customer's
+   * markup is pricing, so only people who can see prices may change it.
+   */
+  const assertCanEditCustomers = (auth: Auth) => {
+    if (auth.role === 'accountant' || auth.role === 'subcontractor')
+      throw new AppError(403, 'no_access', 'You can’t change customer details. Ask an admin.');
+  };
   app.patch('/api/customers/:id', async (c) => {
     const id = uuidParam(c);
+    assertCanEditCustomers(c.var.auth);
     const input = parse(customerUpdate, await jsonBody(c.req));
-    return c.json(await c.var.tx((tx) => customers.updateCustomer(tx, c.var.auth, id, input)));
+    if (input.markupBp !== undefined && !canSeePrices(c.var.auth.access!))
+      throw new AppError(403, 'no_access', 'Prices are not available to you. Ask an admin.');
+    const v = ifMatch(c);
+    return c.json(await c.var.tx((tx) => customers.updateCustomer(tx, c.var.auth, id, input, v)));
   });
   app.post('/api/customers/:id/sites', async (c) => {
     const id = uuidParam(c);
+    assertCanEditCustomers(c.var.auth);
     const input = parse(siteInput, await jsonBody(c.req));
     return c.json(await c.var.tx((tx) => customers.addSite(tx, c.var.auth, id, input)), 201);
   });
   app.patch('/api/sites/:id', async (c) => {
     const id = uuidParam(c);
+    assertCanEditCustomers(c.var.auth);
     const input = parse(siteInput.partial(), await jsonBody(c.req));
     return c.json(await c.var.tx((tx) => customers.updateSite(tx, c.var.auth, id, input)));
   });
 
   app.post('/api/customers/:id/contacts', async (c) => {
     const id = uuidParam(c);
+    assertCanEditCustomers(c.var.auth);
     const input = parse(contactInput, await jsonBody(c.req));
     return c.json(await c.var.tx((tx) => customers.addContact(tx, c.var.auth, id, input)), 201);
   });
   app.patch('/api/contacts/:id', async (c) => {
     const id = uuidParam(c);
+    assertCanEditCustomers(c.var.auth);
     const input = parse(contactInput.partial(), await jsonBody(c.req));
     return c.json(await c.var.tx((tx) => customers.updateContact(tx, c.var.auth, id, input)));
   });
   app.delete('/api/contacts/:id', async (c) => {
     const id = uuidParam(c);
+    assertCanEditCustomers(c.var.auth);
     await c.var.tx((tx) => customers.deleteContact(tx, c.var.auth, id));
     return c.body(null, 204);
   });
@@ -517,6 +535,15 @@ export function createApp(deps: AppDeps) {
   app.patch('/api/jobs/:id', async (c) => {
     const id = uuidParam(c);
     const input = parse(jobUpdate, await jsonBody(c.req));
+    // Subcontractors and the accountant may move a job's stage, but not change the job itself.
+    const role = c.var.auth.role;
+    if (
+      (role === 'subcontractor' || role === 'accountant') &&
+      (['title', 'description', 'siteId', 'placeOfWork'] as const).some(
+        (k) => input[k] !== undefined,
+      )
+    )
+      throw new AppError(403, 'no_access', 'You can’t change this job’s details. Ask an admin.');
     const v = ifMatch(c);
     return c.json(await c.var.tx((tx) => jobs.updateJob(tx, c.var.auth, id, input, v)));
   });

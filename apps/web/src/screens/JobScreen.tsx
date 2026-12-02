@@ -17,9 +17,10 @@ import { TimeSection } from './job/TimeSection';
 import { MaterialsSection } from './job/MaterialsSection';
 import { NotesSection } from './job/NotesSection';
 import { PhotosSection } from './job/PhotosSection';
+import { EditJobSheet, PLACE_LABEL as PLACE } from './job/EditJobSheet';
 import { useParams } from 'react-router';
 import { canSee } from '@lse/shared';
-import { useAccess, useJob, useJobStages, useMembers, usePricesVisible } from '../api/hooks';
+import { useAccess, useJob, useJobStages, useMe, useMembers, usePricesVisible } from '../api/hooks';
 import { usePendingEdits } from '../offline';
 import { overlayJob, SYNC_STATE_LABEL } from '../offline/overlay';
 import { StageDot, StagePicker, StagePill, useChangeStage } from '../components/Stage';
@@ -40,8 +41,6 @@ import {
 } from '../components/ui';
 import { initials, LINE_KIND_LABEL } from '../lib/status';
 
-const PLACE = { sark: 'Sark', guernsey: 'Guernsey', other: 'Elsewhere' } as const;
-
 export function JobScreen() {
   const access = useAccess();
   const prices = usePricesVisible();
@@ -51,6 +50,10 @@ export function JobScreen() {
   const members = useMembers();
   const memberName = (id: string) => members.data?.find((m) => m.userId === id)?.name ?? 'Someone';
   const [assigning, setAssigning] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const role = useMe().data?.role;
+  // The accountant reads; subcontractors record work but don't change the job itself.
+  const canEdit = !!role && role !== 'accountant' && role !== 'subcontractor';
   const [booking, setBooking] = useState<AppointmentSheetState | null>(null);
   const { change, pendingId, set } = useChangeStage();
   const edit = usePendingEdits('job').get(id);
@@ -82,7 +85,18 @@ export function JobScreen() {
     : [j.stage, ...(stages.data ?? [])];
 
   return (
-    <Page title={`Job ${j.number}`} subtitle={j.title} back={{ label: 'Jobs', to: '/jobs' }}>
+    <Page
+      title={`Job ${j.number}`}
+      subtitle={j.title}
+      back={{ label: 'Jobs', to: '/jobs' }}
+      actions={
+        canEdit ? (
+          <Button variant="plain" onClick={() => setEditing(true)}>
+            Edit
+          </Button>
+        ) : undefined
+      }
+    >
       <div className="hero">
         <div
           style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
@@ -336,6 +350,7 @@ export function JobScreen() {
           </List>
         </Section>
       )}
+      {editing && <EditJobSheet job={j} onClose={() => setEditing(false)} />}
       <AssignSheet open={assigning} job={j} onClose={() => setAssigning(false)} />
       <AppointmentSheet state={booking} onClose={() => setBooking(null)} />
     </Page>
