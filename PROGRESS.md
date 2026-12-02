@@ -1260,6 +1260,21 @@ Later in session 9:
 - **Faster start** (778a7a3): the office screens (books, reports, bills, settings, pricing, team
   time) load on first use; the main bundle went from 249 to 208 KB gzipped. All still in the
   offline cache. Possible next step: split more (the PDF reader is already separate).
+- **Owed by a customer** (customer page): an "Unpaid invoices" section (Accounts access only)
+  with what they owe and how much is overdue.
+- **Customer statements** (ed7fd49): "Statement…" on that section opens a one-page statement of
+  every unpaid invoice (due date, invoiced, owed, already paid, overdue), the total owed and how
+  much is overdue, with the bank details and a reference made of the invoice numbers. Share
+  sends the PDF like any invoice. Server route sits under `/api/invoices/statement/:customerId`,
+  so only people with Accounts access get it. Nothing changes on any invoice.
+- **Booked when** on the Jobs list: each job shows its next appointment ("Booked Today 09:00").
+- **Call on sent quotes** and **Call on sent, unpaid invoices** (485c317): a Call row for the
+  bill payer (or the customer), with how long ago it was sent or when it is due.
+- **Team Time CSV** (a0c599b): Export CSV on Team Time: person, date, start, end, hours, job,
+  customer and note for every entry in the week.
+- **Directions** (456b5ee): on a job, a Directions row for the site: Apple Maps on iPhone,
+  Google Maps elsewhere. The address only leaves the phone when it is tapped.
+- **Press "/" to search** (87b67f4): on a computer, "/" jumps to the page's search box.
 
 Defaults chosen this session (reversible; Joe to confirm):
 
@@ -1278,3 +1293,18 @@ Defaults chosen this session (reversible; Joe to confirm):
   job N is finished." Does Joe want different words (e.g. a satisfaction statement), and should a
   sign-off move the job to To Invoice?
 - Q27 is done (f23f933): quotes and jobs for a customer added with no signal.
+- Q55 (new): customer statements list unpaid invoices only (no full history of paid ones), and
+  are dated today. Does Joe want a running history (Xero's "activity" statement) instead?
+- Q56 (new): Directions use Apple Maps on iPhone, Google Maps on everything else. Prefer Google
+  Maps (or Waze) everywhere?
+
+## Where session 9 stopped (Wed 2 Dec 2026, ~17:40 Guernsey, usage ~86%)
+
+All work is committed; nothing is half-done. Not pushed to GitHub (Joe approves each upload).
+Tests at the stop (fresh seed): shared 203 passed (1 skipped), API 268, web unit 107,
+end-to-end 150 passed (3 skipped, mobile and desktop, includes the accessibility checks), PWA
+offline 3; typecheck and lint clean. (One API calendar-sync test failed once while the
+end-to-end run was loading the machine, then passed alone and in the full rerun: a timing flake
+to watch.) Private demo rebuilt and smoke-tested (now also opens a customer statement). Next ideas, smallest first: statements from
+the Invoices list for every customer at once; sign-off moving the job to To Invoice (Q54); a
+per-customer chase interval (Q53); more code splitting.
