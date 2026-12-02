@@ -2,6 +2,7 @@ import type { JobTaskDto } from '@lse/shared';
 import { useMemo, useState } from 'react';
 import { useMe } from '../../api/hooks';
 import {
+  useChecklistTemplates,
   useAddTasks,
   useDeleteTask,
   useTasks,
@@ -156,6 +157,7 @@ function AddTasksSheet({ job, onClose }: { job: Job; onClose: () => void }) {
   const [text, setText] = useState('');
   const add = useAddTasks();
   const toast = useToast();
+  const templates = useChecklistTemplates().data ?? [];
   const count = text.split(/\r?\n/).filter((l) => l.trim()).length;
   const save = () => {
     if (!count || add.isPending) return;
@@ -192,6 +194,26 @@ function AddTasksSheet({ job, onClose }: { job: Job; onClose: () => void }) {
           save();
         }}
       >
+        {templates.length > 0 && (
+          <Section
+            header="Saved checklists"
+            footer="Tap one to add its items below; change them before adding if you need to."
+          >
+            <List label="Saved checklists">
+              {templates.map((t) => (
+                <li key={t.name}>
+                  <ButtonRow
+                    title={t.name}
+                    sub={`${t.items.length} item${t.items.length === 1 ? '' : 's'}`}
+                    onClick={() =>
+                      setText((cur) => [cur.trimEnd(), ...t.items].filter(Boolean).join('\n'))
+                    }
+                  />
+                </li>
+              ))}
+            </List>
+          </Section>
+        )}
         <Section footer="One item per line. Bullets and numbers are tidied away.">
           <List className="form-list">
             <TextAreaField

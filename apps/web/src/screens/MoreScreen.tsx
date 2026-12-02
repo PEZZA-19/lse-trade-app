@@ -2,6 +2,7 @@ import { canSee, formatPence } from '@lse/shared';
 import { useInvoices } from '../api/billing';
 import {
   IconCalendar,
+  IconCheckCircle,
   IconClock,
   IconBox,
   IconCustomers,
@@ -171,6 +172,14 @@ export function MoreScreen() {
               />
             </li>
           )}
+          <li>
+            <LinkRow
+              to="/checklists"
+              lead={icon(IconCheckCircle)}
+              title="Saved Checklists"
+              sub="Checks you do on every job of a kind"
+            />
+          </li>
           <li>
             <LinkRow
               to="/calendar"

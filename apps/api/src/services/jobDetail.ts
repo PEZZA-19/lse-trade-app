@@ -4,6 +4,7 @@ import {
   signedLineTotal,
   type JobNoteDto,
   type JobTaskDto,
+  type ChecklistTemplate,
   type jobTaskCreate,
   type jobTaskUpdate,
   type JobPhotoDto,
@@ -494,6 +495,26 @@ export async function deleteTask(tx: Tx, auth: Auth, id: string) {
   await tx`DELETE FROM job_tasks WHERE id = ${id}`;
   await audit(tx, auth, 'task_delete', 'job', t.jobId, { taskId: id });
   return listTasks(tx, t.jobId);
+}
+
+/** Saved checklists: everyone reads them (to add to a job); only the owner changes them. */
+export async function getChecklistTemplates(tx: Tx): Promise<ChecklistTemplate[]> {
+  const [t] = await tx<{ checklistTemplates: ChecklistTemplate[] }[]>`
+    SELECT checklist_templates FROM tenants WHERE id = app_current_tenant()`;
+  return t?.checklistTemplates ?? [];
+}
+
+export async function setChecklistTemplates(
+  tx: Tx,
+  auth: Auth,
+  list: ChecklistTemplate[],
+): Promise<ChecklistTemplate[]> {
+  if (!isOwner(auth))
+    throw new AppError(403, 'forbidden', 'Only the business owner changes saved checklists');
+  await tx`UPDATE tenants SET checklist_templates = ${tx.json(list)}, updated_at = now()
+            WHERE id = app_current_tenant()`;
+  await audit(tx, auth, 'update', 'checklist_templates', auth.tenantId, { count: list.length });
+  return getChecklistTemplates(tx);
 }
 
 /* -------------------------------- photos -------------------------------- */

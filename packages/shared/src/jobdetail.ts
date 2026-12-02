@@ -94,6 +94,52 @@ export const jobTaskUpdate = z
   })
   .refine((v) => v.done !== undefined || v.text !== undefined, 'Nothing to change');
 
+/** A saved checklist the business uses often, added to a job in one tap. */
+export const checklistTemplate = z.object({
+  name: z.string().trim().min(1, 'Give it a name').max(60),
+  items: z
+    .array(z.string().trim().min(1).max(300))
+    .min(1, 'Add at least one item')
+    .max(50, 'Up to 50 items'),
+});
+export const checklistTemplates = z
+  .array(checklistTemplate)
+  .max(30, 'Up to 30 saved checklists')
+  .refine(
+    (l) => new Set(l.map((t) => t.name.toLowerCase())).size === l.length,
+    'Each saved checklist needs its own name',
+  );
+export type ChecklistTemplate = z.output<typeof checklistTemplate>;
+
+/** Example saved checklists for the demo and a new business (general electrical work). */
+export const EXAMPLE_CHECKLISTS: ChecklistTemplate[] = [
+  {
+    name: 'Consumer unit change',
+    items: [
+      'Isolate the supply and lock off',
+      'Record the existing circuits',
+      'Fit the new consumer unit',
+      'Label every circuit',
+      'Test and certify (EIC)',
+      'Show the customer the RCD test button',
+    ],
+  },
+  {
+    name: 'Periodic inspection (EICR)',
+    items: [
+      'Visual inspection of the board and accessories',
+      'Continuity and insulation tests',
+      'RCD tests',
+      'Note any C1/C2/C3 codes',
+      'Write up and send the report',
+    ],
+  },
+  {
+    name: 'Before leaving site',
+    items: ['Tidy up and take rubbish', 'Power restored and tested', 'Photos of finished work'],
+  },
+];
+
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const PHOTO_MAX_BYTES = 3_000_000;
 /** A photo resized on the device and sent as a data URL (one request, works through the outbox). */

@@ -4,6 +4,7 @@ import type {
   JobLineUpdate,
   JobNoteDto,
   JobTaskDto,
+  ChecklistTemplate,
   JobPhotoDto,
   PhotoUpload,
   TimesheetCreate,
@@ -161,5 +162,21 @@ export function useDeleteTask(jobId: string) {
   return useMutation({
     mutationFn: (id: string) => api<JobTaskDto[]>('DELETE', `/tasks/${id}`),
     onSuccess: (t) => qc.setQueryData(['job-tasks', jobId], t),
+  });
+}
+
+/** Saved checklists: everyone reads them (offline too, from the cache); the owner edits them. */
+export const useChecklistTemplates = () =>
+  useQuery({
+    queryKey: ['checklist-templates'],
+    queryFn: () => api<ChecklistTemplate[]>('GET', '/checklist-templates'),
+    staleTime: 5 * 60_000,
+  });
+export function useSaveChecklistTemplates() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (list: ChecklistTemplate[]) =>
+      api<ChecklistTemplate[]>('PUT', '/checklist-templates', list),
+    onSuccess: (l) => qc.setQueryData(['checklist-templates'], l),
   });
 }

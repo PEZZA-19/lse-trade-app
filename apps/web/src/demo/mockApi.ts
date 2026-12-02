@@ -12,6 +12,9 @@ import {
   invoiceDocument,
   quoteDocument,
   statementDocument,
+  checklistTemplates,
+  EXAMPLE_CHECKLISTS,
+  type ChecklistTemplate,
   type BusinessDocument,
   type CreditNoteDto,
   type InvoiceDetailDto,
@@ -188,6 +191,8 @@ interface Db {
   /** Who can see what (set in Settings › Access). */
   access?: Record<string, Access>;
   jobDetail?: JobDetailDb;
+  /** Saved checklists (session 10). */
+  checklistTemplates?: ChecklistTemplate[];
   business?: BusinessDb;
 }
 type DemoSettings = Omit<SettingsDto, 'sequences'> & {
@@ -729,6 +734,10 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
   if (a === 'calendar-sync') {
     if (method === 'GET' && !id) return { available: { google: false }, connections: [] };
     return fail(503, 'not_configured', 'Two-way calendar sync isn’t available in the demo.');
+  }
+  if (a === 'checklist-templates') {
+    if (method === 'GET') return db!.checklistTemplates ?? EXAMPLE_CHECKLISTS;
+    if (method === 'PUT') return (db!.checklistTemplates = parse(checklistTemplates, body));
   }
   if (method === 'GET' && a === 'invoices' && id === 'statement' && seg[3] === 'document')
     return statementFor(sub!);

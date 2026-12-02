@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 // `pnpm db:seed -- --reset` rebuilds the local database and seeds it again.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runDemoScript } from '@lse/shared';
+import { EXAMPLE_CHECKLISTS, runDemoScript } from '@lse/shared';
 import { createApp } from '../app';
 import { AiGateway } from '../ai/gateway';
 import { FakeProvider } from '../ai/fake';
@@ -65,6 +65,7 @@ try {
     await call('PUT', '/settings/logo', {
       dataUrl: `data:image/png;base64,${logo.toString('base64')}`,
     });
+    await call('PUT', '/checklist-templates', EXAMPLE_CHECKLISTS);
     await runDemoScript(
       (p, b) => call('POST', p, b),
       (p, b) => call('PATCH', p, b),

@@ -82,3 +82,22 @@ describe('job checklist', () => {
     expect((await sub.req('PATCH', `/api/tasks/${task.id}`, { done: false })).status).toBe(200);
   });
 });
+
+describe('saved checklists', () => {
+  it('the owner saves them, everyone reads them; names must differ', async () => {
+    const c = await client();
+    expect((await c.req('GET', '/api/checklist-templates')).body).toEqual([]);
+    const list = [
+      { name: 'Consumer unit change', items: [' Isolate ', 'Swap the board', 'Test and certify'] },
+      { name: 'PAT testing', items: ['Visual check', 'Test', 'Label'] },
+    ];
+    const saved = await c.req('PUT', '/api/checklist-templates', list);
+    expect(saved.status).toBe(200);
+    expect(saved.body[0].items[0]).toBe('Isolate');
+    const staff = await (await member(c, 'staff')).client();
+    expect((await staff.req('GET', '/api/checklist-templates')).body).toHaveLength(2);
+    expect((await staff.req('PUT', '/api/checklist-templates', [])).status).toBe(403);
+    const dup = await c.req('PUT', '/api/checklist-templates', [list[1], list[1]]);
+    expect(dup.status).toBe(422);
+  });
+});

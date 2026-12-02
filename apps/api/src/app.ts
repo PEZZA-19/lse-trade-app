@@ -65,6 +65,7 @@ import {
   jobLineUpdate,
   jobNoteCreate,
   jobTaskCreate,
+  checklistTemplates,
   jobTaskUpdate,
   photoUpload,
   supplierInput,
@@ -1152,6 +1153,13 @@ export function createApp(deps: AppDeps) {
   app.delete('/api/notes/:id', async (c) => {
     const id = uuidParam(c);
     return c.json(await c.var.tx((tx) => jobDetail.deleteNote(tx, c.var.auth, id)));
+  });
+  app.get('/api/checklist-templates', async (c) =>
+    c.json(await c.var.tx((tx) => jobDetail.getChecklistTemplates(tx))),
+  );
+  app.put('/api/checklist-templates', async (c) => {
+    const input = parse(checklistTemplates, await jsonBody(c.req));
+    return c.json(await c.var.tx((tx) => jobDetail.setChecklistTemplates(tx, c.var.auth, input)));
   });
   app.get('/api/jobs/:id/tasks', async (c) => {
     const id = uuidParam(c);

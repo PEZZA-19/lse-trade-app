@@ -1,0 +1,206 @@
+import type { ChecklistTemplate } from '@lse/shared';
+import { useState } from 'react';
+import { useChecklistTemplates, useSaveChecklistTemplates } from '../api/jobDetail';
+import { useMe } from '../api/hooks';
+import { Sheet } from '../components/Sheet';
+import { useToast } from '../components/Toast';
+import {
+  Button,
+  ButtonRow,
+  EmptyState,
+  List,
+  ListSkeleton,
+  Page,
+  Section,
+  TextAreaField,
+  TextField,
+} from '../components/ui';
+import { IconCheckCircle } from '../components/icons';
+
+/**
+ * Saved checklists (e.g. "Consumer unit change", "PAT testing"): the owner keeps them here, and
+ * anyone adding to a job's checklist can drop one in with a tap.
+ */
+export function ChecklistsScreen() {
+  const list = useChecklistTemplates();
+  const isOwner = useMe().data?.role === 'owner';
+  const [editing, setEditing] = useState<{ index: number | null } | null>(null);
+  const items = list.data ?? [];
+
+  return (
+    <Page
+      title="Saved Checklists"
+      back={{ label: 'More', to: '/more' }}
+      actions={
+        isOwner ? (
+          <Button variant="plain" onClick={() => setEditing({ index: null })}>
+            Add
+          </Button>
+        ) : undefined
+      }
+    >
+      {list.isPending ? (
+        <ListSkeleton />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={<IconCheckCircle width={40} height={40} />}
+          title="No saved checklists yet"
+          message={
+            isOwner
+              ? 'Save the checks you do on every job of a kind, then add them to a job in one tap.'
+              : 'The owner can save checklists here for everyone to use.'
+          }
+          action={
+            isOwner ? (
+              <Button onClick={() => setEditing({ index: null })}>Add Checklist</Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <Section footer="Add one to a job from its Checklist: Add to Checklist….">
+          <List label="Saved checklists">
+            {items.map((t, i) => (
+              <li key={t.name}>
+                <ButtonRow
+                  title={t.name}
+                  sub={t.items.slice(0, 3).join(' · ') + (t.items.length > 3 ? ' …' : '')}
+                  onClick={() => setEditing({ index: i })}
+                  chevron
+                />
+              </li>
+            ))}
+          </List>
+        </Section>
+      )}
+      {editing && (
+        <TemplateSheet
+          all={items}
+          index={editing.index}
+          readOnly={!isOwner}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </Page>
+  );
+}
+
+function TemplateSheet(props: {
+  all: ChecklistTemplate[];
+  index: number | null;
+  readOnly: boolean;
+  onClose: () => void;
+}) {
+  const current = props.index === null ? null : props.all[props.index]!;
+  const [name, setName] = useState(current?.name ?? '');
+  const [text, setText] = useState(current?.items.join('\n') ?? '');
+  const save = useSaveChecklistTemplates();
+  const toast = useToast();
+  const items = text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:[-*•]|\[ ?\]|\d+[.)])\s*/, '').trim())
+    .filter(Boolean);
+  const ready = !!name.trim() && items.length > 0;
+  const write = (next: ChecklistTemplate[], done: string) =>
+    save.mutate(next, { onSuccess: () => (toast.show(done), props.onClose()) });
+  const submit = () => {
+    if (!ready || save.isPending || props.readOnly) return;
+    const t = { name: name.trim(), items };
+    const next =
+      props.index === null
+        ? [...props.all, t]
+        : props.all.map((x, i) => (i === props.index ? t : x));
+    write(next, props.index === null ? `Saved “${t.name}”` : 'Checklist saved');
+  };
+  return (
+    <Sheet
+      open
+      title={
+        props.readOnly
+          ? (current?.name ?? 'Checklist')
+          : current
+            ? 'Edit Checklist'
+            : 'New Checklist'
+      }
+      onClose={props.onClose}
+      cancelLabel={props.readOnly ? 'Done' : 'Cancel'}
+      action={
+        props.readOnly ? undefined : (
+          <Button variant="plain" onClick={submit} disabled={!ready} loading={save.isPending}>
+            Save
+          </Button>
+        )
+      }
+    >
+      {props.readOnly ? (
+        <Section>
+          <List label="Items">
+            {current?.items.map((it, i) => (
+              <li key={i}>
+                <div className="row">
+                  <span className="row__title">{it}</span>
+                </div>
+              </li>
+            ))}
+          </List>
+        </Section>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <Section>
+            <List className="form-list">
+              <TextField
+                label="Name"
+                placeholder="e.g. Consumer unit change"
+                maxLength={60}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                data-autofocus
+              />
+            </List>
+          </Section>
+          <Section
+            footer={`One item per line. ${items.length} item${items.length === 1 ? '' : 's'}.`}
+          >
+            <List className="form-list">
+              <TextAreaField
+                label="Items"
+                rows={8}
+                maxLength={8000}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={'Isolate the supply\nFit the new board\nTest and certify'}
+              />
+            </List>
+          </Section>
+        </form>
+      )}
+      {save.error && (
+        <p className="field-error" role="alert">
+          {save.error.message}
+        </p>
+      )}
+      {current && !props.readOnly && (
+        <div className="button-stack">
+          <Button
+            variant="plain"
+            block
+            className="destructive-text"
+            loading={save.isPending}
+            onClick={() =>
+              write(
+                props.all.filter((_, i) => i !== props.index),
+                `Deleted “${current.name}”`,
+              )
+            }
+          >
+            Delete Checklist
+          </Button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
