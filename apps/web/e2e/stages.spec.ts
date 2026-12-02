@@ -34,7 +34,7 @@ test('change a job’s stage from the list and the job screen; history and Activ
   await expect(history.getByText('Unassigned → On Hold')).toBeVisible();
   await expect(history.getByText(/Changed by hand · Joe/)).toBeVisible();
   // The stage picker: a listbox with a colour dot per stage, usable from the keyboard.
-  const picker = page.getByRole('button', { name: 'Stage: On Hold' });
+  const picker = page.getByRole('button', { name: 'Stage On Hold' });
   await picker.focus();
   await page.keyboard.press('ArrowDown');
   const list = page.getByRole('listbox', { name: 'Stage' });
@@ -49,7 +49,7 @@ test('change a job’s stage from the list and the job screen; history and Activ
   await expect(picker).toBeFocused();
   await picker.click();
   await list.getByRole('option', { name: 'Cancelled', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Stage: Cancelled' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stage Cancelled' })).toBeVisible();
   await expect(history.getByText('On Hold → Cancelled')).toBeVisible();
 
   // Cancelled drops off the Active list but is still under All.

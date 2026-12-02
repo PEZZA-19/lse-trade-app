@@ -190,7 +190,7 @@ export function StagePicker(props: {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
-        aria-label={`Stage: ${current?.name ?? 'none'}`}
+        aria-label={`Stage ${current?.name ?? 'Choose…'}`}
         disabled={props.disabled}
         onClick={() => (open ? close() : show())}
         onKeyDown={(e) => {
@@ -200,7 +200,7 @@ export function StagePicker(props: {
           }
         }}
       >
-        <span className="stage-picker__label">Stage</span>
+        <span className="stage-picker__label">Stage </span>
         <span className="stage-picker__value">
           <StageDot colour={current?.colour ?? null} />
           {current?.name ?? 'Choose…'}

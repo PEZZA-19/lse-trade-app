@@ -78,6 +78,8 @@
   --accent-soft: rgba(0, 98, 204, 0.1);
   /* "Ink": text on a soft tint of the same colour, 4.5:1 or better even on tinted cards. */
   --accent-ink: #0053ad;
+  --accent-fill: #0062cc; /* behind white text */
+  --orange-ink: #8f4700;
   --red-ink: #b8000f;
   --purple-ink: #7a3a99;
   --green: #1a7f37;
@@ -121,6 +123,8 @@
     --accent-pressed: #409cff;
     --accent-soft: rgba(10, 132, 255, 0.18);
     --accent-ink: #64b5ff;
+    --accent-fill: #0068d9; /* white on it 5.3:1 (systemBlue is 3.6:1) */
+    --orange-ink: #ffb340;
     --red-ink: #ff7a72;
     --purple-ink: #da8fff;
     --green: #30d158;

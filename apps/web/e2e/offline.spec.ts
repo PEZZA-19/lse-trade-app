@@ -29,9 +29,9 @@ const STAGE_NAME: Record<string, string> = {
   in_progress: 'In Progress',
   complete: 'Complete',
 };
-const stageButton = (page: Page) => page.getByRole('button', { name: /^Stage: / });
+const stageButton = (page: Page) => page.getByRole('button', { name: /^Stage / });
 const expectStage = (page: Page, key: string) =>
-  expect(stageButton(page)).toHaveAccessibleName(`Stage: ${STAGE_NAME[key]}`);
+  expect(stageButton(page)).toHaveAccessibleName(`Stage ${STAGE_NAME[key]}`);
 async function pickStage(page: Page, key: string) {
   await stageButton(page).click();
   await page

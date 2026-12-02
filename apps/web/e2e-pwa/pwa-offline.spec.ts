@@ -52,7 +52,7 @@ test('after a reload with no signal, unsent changes still show: stage on the lis
 
   await context.setOffline(true);
   // Stage change and a booking, both with no signal.
-  await page.getByRole('button', { name: /^Stage: / }).click();
+  await page.getByRole('button', { name: /^Stage / }).click();
   await page
     .getByRole('listbox', { name: 'Stage' })
     .getByRole('option', { name: 'On Hold' })
@@ -73,7 +73,7 @@ test('after a reload with no signal, unsent changes still show: stage on the lis
   // Reload with no signal: the app comes back from the device with the changes on top.
   await page.reload();
   await expect(page.getByRole('heading', { name: `Job ${job.number}` })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Stage: On Hold' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stage On Hold' })).toBeVisible();
   await expect(page.getByText('Waiting to sync').first()).toBeVisible();
   await page.goto('/jobs');
   const row = page.getByRole('listitem').filter({ hasText: title });

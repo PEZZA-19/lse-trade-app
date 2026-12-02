@@ -165,6 +165,10 @@ html {
   font: var(--text-subhead);
   color: var(--label-2);
 }
+.page__subtitle a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
 /* ============================== Buttons ============================== */
 .btn {
@@ -192,7 +196,7 @@ html {
   cursor: default;
 }
 .btn--primary {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
 }
 .btn--primary:active:not(:disabled) {
@@ -528,7 +532,7 @@ button.row:active {
 }
 .pill--orange {
   background: var(--orange-soft);
-  color: var(--orange);
+  color: var(--orange-ink);
 }
 .pill--red {
   background: var(--red-soft);

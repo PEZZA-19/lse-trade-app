@@ -1,6 +1,8 @@
 import type { StageColour } from '@lse/shared';
 import {
+  Children,
   forwardRef,
+  isValidElement,
   useId,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -113,9 +115,18 @@ export function Section(props: {
 }
 
 export function List(props: { children: ReactNode; className?: string; label?: string }) {
+  // A list may only hold list items: KeyValueRow / StaticRow passed straight in get wrapped
+  // (fields and other rows render their own <li>).
+  const items = Children.map(props.children, (child) =>
+    isValidElement(child) && (child.type === KeyValueRow || child.type === StaticRow) ? (
+      <li key={child.key ?? undefined}>{child}</li>
+    ) : (
+      child
+    ),
+  );
   return (
     <ul className={['list', props.className].filter(Boolean).join(' ')} aria-label={props.label}>
-      {props.children}
+      {items}
     </ul>
   );
 }

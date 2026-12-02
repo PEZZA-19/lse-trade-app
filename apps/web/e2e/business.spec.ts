@@ -124,7 +124,7 @@ test('bank statement: import a CSV, match a line to an expense, unmatch, ignore'
   await expect(page.getByText('Matched', { exact: true }).last()).toBeVisible();
   await expect(page.getByText(`FUEL ${stamp} STATION`)).toHaveCount(0);
   // Money out the app doesn't have: add it as an expense from the line (date and amount are the bank's).
-  await page.getByRole('button', { name: `Add FERRY ${stamp} as an expense` }).click();
+  await page.getByRole('button', { name: `Add as Expense: FERRY ${stamp}` }).click();
   const sheet = page.getByRole('dialog', { name: 'Add Expense' });
   await expect(sheet.getByLabel('Paid to')).toHaveValue(`Ferry ${stamp}`);
   await expect(sheet.getByLabel('Amount (£)')).toHaveValue('12.34');
@@ -176,9 +176,7 @@ test('bank statement: record a customer payment from money in', async ({ page })
     mimeType: 'text/csv',
     buffer: Buffer.from(`Date,Description,Amount\n${d}/${m}/${y},FP PAYIN ${stamp},0.01\n`),
   });
-  await page
-    .getByRole('button', { name: `Record FP PAYIN ${stamp} as a customer payment` })
-    .click();
+  await page.getByRole('button', { name: `Record Payment: FP PAYIN ${stamp}` }).click();
   const sheet = page.getByRole('dialog', { name: 'Record Payment' });
   await expect(sheet).toContainText('recorded as a bank transfer on that day');
   await sheet.getByRole('list', { name: 'Invoices to pay' }).getByRole('radio').first().check();
@@ -221,7 +219,7 @@ test('bank statement: money in the same as an owed invoice says so (agrees with 
     });
   await expect(line).toContainText(`${inv!.number}`);
   await expect(line).toContainText('is owed exactly this. Tap Record Payment to record it.');
-  await page.getByRole('button', { name: `Record FP SAME ${stamp} as a customer payment` }).click();
+  await page.getByRole('button', { name: `Record Payment: FP SAME ${stamp}` }).click();
   const sheet = page.getByRole('dialog', { name: 'Record Payment' });
   await expect(
     sheet.getByRole('list', { name: 'Invoices to pay' }).getByRole('listitem').first(),
@@ -257,9 +255,7 @@ test('bank statement: pay a supplier bill from money out', async ({ page }) => {
     mimeType: 'text/csv',
     buffer: Buffer.from(`Date,Description,Amount\n${d}/${m}/${y},BACS ${stamp},-5.00\n`),
   });
-  await page
-    .getByRole('button', { name: `Record BACS ${stamp} as a supplier bill payment` })
-    .click();
+  await page.getByRole('button', { name: `Pay Bill: BACS ${stamp}` }).click();
   const sheet = page.getByRole('dialog', { name: 'Pay Bill' });
   await sheet.getByRole('radio', { name: `Island Electrical E2E/${stamp}` }).check();
   await expect(sheet).toContainText('Part payment');

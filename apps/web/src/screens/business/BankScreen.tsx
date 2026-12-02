@@ -334,7 +334,7 @@ function BankLine({
             <Button
               variant="plain"
               disabled={busy}
-              aria-label={`Add ${l.description} as an expense`}
+              aria-label={`Add as Expense: ${l.description}`}
               onClick={() => onExpense(l)}
             >
               Add as Expense
@@ -344,7 +344,7 @@ function BankLine({
             <Button
               variant="plain"
               disabled={busy}
-              aria-label={`Record ${l.description} as a supplier bill payment`}
+              aria-label={`Pay Bill: ${l.description}`}
               onClick={() => onBill(l)}
             >
               Pay Bill
@@ -354,7 +354,7 @@ function BankLine({
             <Button
               variant="plain"
               disabled={busy}
-              aria-label={`Record ${l.description} as a customer payment`}
+              aria-label={`Record Payment: ${l.description}`}
               onClick={() => onPayment(l)}
             >
               Record Payment
