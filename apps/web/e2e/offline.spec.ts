@@ -209,7 +209,7 @@ test('offline: add a customer, then a quote and a job for them, all sent in orde
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Add customer' }).first().click();
   await page.getByLabel('Name', { exact: true }).fill(name);
-  await page.getByLabel('Address').fill('La Rue du Sentier, Sark');
+  await page.getByLabel('Address', { exact: true }).fill('La Rue du Sentier, Sark');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText(/the customer is saved on this phone/)).toBeVisible();
   await expect(page.getByText(/Tap one to start a quote or job for them now/)).toBeVisible();
@@ -252,6 +252,12 @@ test('offline: add a customer, then a quote and a job for them, all sent in orde
     .toBe(1);
   const customers = (await api.get(`/customers?q=${encodeURIComponent(name)}`)).items;
   expect(customers).toHaveLength(1);
+  // The job was made first, so the quote may still be on its way.
+  await expect
+    .poll(async () => (await api.get(`/customers/${customers[0].id}`)).quotes.length, {
+      timeout: 15_000,
+    })
+    .toBe(1);
   const c = await api.get(`/customers/${customers[0].id}`);
   expect(c.quotes.map((q: { title: string }) => q.title)).toEqual([`Chain quote ${stamp}`]);
   expect(c.jobs.map((j: { title: string }) => j.title)).toEqual([`Chain job ${stamp}`]);
