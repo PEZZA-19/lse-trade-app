@@ -1,6 +1,6 @@
 import { AREA_LABEL, type AccessArea } from '@lse/shared';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { ListSkeleton } from './ui';
 // Bundled (not /public) so it also shows in the single-file local demo.
 import appIcon from '../assets/app-icon.png';
@@ -75,7 +75,26 @@ const SIDEBAR = [
 ];
 
 /** Sidebar on desktop and tablets in landscape; bottom tab bar on phones. */
+/** "/" jumps to the page's search box (as on GitHub and Gmail), when not typing elsewhere. */
+function useSlashToSearch() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      const box = document.querySelector<HTMLInputElement>('main input[type="search"]');
+      if (!box) return;
+      e.preventDefault();
+      box.focus();
+      box.select();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
+
 export function AppShell() {
+  useSlashToSearch();
   const me = useMe();
   const access = useAccess();
   // Areas an admin has switched off for this person are left out of the menus altogether.
