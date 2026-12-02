@@ -38,7 +38,7 @@ test('drag the bottom edge of an appointment to change when it ends (mouse)', as
   });
   await page.goto(`/schedule?view=day&date=${ymd(start)}`);
   const event = page.getByRole('button', {
-    name: new RegExp(`Job ${job.number}, ${title}, 09:00–10:00`),
+    name: new RegExp(`${job.number} · ${title} 09:00–10:00`),
   });
   await event.scrollIntoViewIfNeeded();
   const handle = event.getByTestId('resize-handle');
@@ -50,7 +50,7 @@ test('drag the bottom edge of an appointment to change when it ends (mouse)', as
   await page.mouse.up();
   await expect(page.getByText(`Job ${job.number} now ends at 11:30`)).toBeVisible();
   await expect(
-    page.getByRole('button', { name: new RegExp(`Job ${job.number}, ${title}, 09:00–11:30`) }),
+    page.getByRole('button', { name: new RegExp(`${job.number} · ${title} 09:00–11:30`) }),
   ).toBeVisible();
   const a = (await api.get(`/jobs/${job.id}`)).appointments[0];
   expect(new Date(a.startsAt).getHours()).toBe(9); // the start didn't move
@@ -74,8 +74,8 @@ test('filter the Schedule by person', async ({ page }) => {
     endsAt: new Date(+start + 3600_000).toISOString(),
   });
   await page.goto(`/schedule?view=day&date=${ymd(start)}`);
-  const mine = page.getByRole('button', { name: new RegExp(`Job ${job.number}, `) });
-  const theirs = page.getByRole('button', { name: new RegExp(`Job ${other.number}, `) });
+  const mine = page.getByRole('button', { name: new RegExp(`${job.number} · `) });
+  const theirs = page.getByRole('button', { name: new RegExp(`${other.number} · `) });
   await expect(mine).toBeVisible();
   await expect(theirs).toBeVisible();
 
@@ -145,7 +145,7 @@ test('book and assign with no signal: saved on the phone, shown as waiting, sync
   );
   await expect(
     page.getByRole('button', {
-      name: new RegExp(`Job ${job.number}, ${title}, 10:00–11:00.*waiting to sync`),
+      name: new RegExp(`${job.number} · ${title} 10:00–11:00.*waiting to sync`),
     }),
   ).toBeVisible();
 
@@ -157,7 +157,7 @@ test('book and assign with no signal: saved on the phone, shown as waiting, sync
   expect(server.assignees.map((a: { name: string }) => a.name)).toEqual(['Sam Spark']);
   expect(server.stage.systemKey).toBe('scheduled');
   await expect(
-    page.getByRole('button', { name: new RegExp(`Job ${job.number}, ${title}, 10:00–11:00`) }),
+    page.getByRole('button', { name: new RegExp(`${job.number} · ${title} 10:00–11:00`) }),
   ).not.toHaveAccessibleName(/waiting to sync/);
 });
 

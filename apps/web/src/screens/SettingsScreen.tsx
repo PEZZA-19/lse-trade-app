@@ -629,7 +629,9 @@ function EnquiryFormSection() {
       }
     >
       <List className="form-list" label="Website enquiry form">
-        <KeyValueRow label="Status" value={form.isPending ? '…' : url ? 'On' : 'Off'} />
+        <li>
+          <KeyValueRow label="Status" value={form.isPending ? '…' : url ? 'On' : 'Off'} />
+        </li>
         {url && (
           <li className="row">
             <code className="code-block" aria-label="Form address">

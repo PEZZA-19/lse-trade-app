@@ -76,6 +76,10 @@
   --accent-pressed: #004fa3;
   --on-accent: #ffffff;
   --accent-soft: rgba(0, 98, 204, 0.1);
+  /* "Ink": text on a soft tint of the same colour, 4.5:1 or better even on tinted cards. */
+  --accent-ink: #0053ad;
+  --red-ink: #b8000f;
+  --purple-ink: #7a3a99;
   --green: #1a7f37;
   --green-soft: rgba(52, 199, 89, 0.15);
   --orange: #a35200;
@@ -116,6 +120,9 @@
     --accent: #0a84ff;
     --accent-pressed: #409cff;
     --accent-soft: rgba(10, 132, 255, 0.18);
+    --accent-ink: #64b5ff;
+    --red-ink: #ff7a72;
+    --purple-ink: #da8fff;
     --green: #30d158;
     --green-soft: rgba(48, 209, 88, 0.18);
     --orange: #ff9f0a;

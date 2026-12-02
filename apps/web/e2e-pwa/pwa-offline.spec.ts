@@ -82,7 +82,7 @@ test('after a reload with no signal, unsent changes still show: stage on the lis
   await page.goto(`/schedule?view=day&date=${ymd}`);
   await expect(
     page.getByRole('button', {
-      name: new RegExp(`Job ${job.number}, ${title}, 15:00–16:00.*waiting to sync`),
+      name: new RegExp(`${job.number} · ${title} 15:00–16:00.*waiting to sync`),
     }),
   ).toBeVisible();
 

@@ -77,7 +77,7 @@ test('assign, book from the job, move and delete on the Schedule; stages follow'
   const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   await page.goto(`/schedule?view=day&date=${day}`);
   const event = page.getByRole('button', {
-    name: new RegExp(`Job ${job.number}, ${title}, 10:00–11:00`),
+    name: new RegExp(`${job.number} · ${title} 10:00–11:00`),
   });
   await expect(event).toBeVisible();
   await event.click();
@@ -86,11 +86,11 @@ test('assign, book from the job, move and delete on the Schedule; stages follow'
   await edit.getByLabel('Ends').fill('14:30');
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(
-    page.getByRole('button', { name: new RegExp(`Job ${job.number}, ${title}, 13:00–14:30`) }),
+    page.getByRole('button', { name: new RegExp(`${job.number} · ${title} 13:00–14:30`) }),
   ).toBeVisible();
 
   // Delete: last appointment gone → back to Assigned (Sam is still assigned).
-  await page.getByRole('button', { name: new RegExp(`Job ${job.number}, ${title}`) }).click();
+  await page.getByRole('button', { name: new RegExp(`${job.number} · ${title}`) }).click();
   await page.getByRole('button', { name: 'Delete appointment' }).click();
   await expect(
     page.getByText(`Appointment deleted · job ${job.number} is now Assigned`),
@@ -110,7 +110,7 @@ test('drag an appointment to a new time (mouse)', async ({ page, isMobile }) => 
   });
   await page.goto('/schedule?view=day');
   const event = page.getByRole('button', {
-    name: new RegExp(`Job ${job.number}, ${title}, 09:00–10:00`),
+    name: new RegExp(`${job.number} · ${title} 09:00–10:00`),
   });
   await event.scrollIntoViewIfNeeded();
   const box = (await event.boundingBox())!;

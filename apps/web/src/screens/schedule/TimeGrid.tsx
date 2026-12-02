@@ -233,10 +233,10 @@ export function TimeGrid(props: {
                             props.onOpen(a);
                           }
                         }}
-                        aria-label={`Job ${a.jobNumber}, ${a.jobTitle}, ${formatRange(a.startsAt, a.endsAt)}${a.userName ? `, ${a.userName}` : ''}${a.pending ? ', waiting to sync' : ''}`}
+                        aria-label={`${a.jobNumber} · ${a.jobTitle} ${formatRange(a.startsAt, a.endsAt)}${a.userName ? ` · ${a.userName}` : ''}${a.pending ? ', waiting to sync' : ''}`}
                       >
                         <span className="cal-event__title">
-                          {a.jobNumber} · {a.jobTitle}
+                          {a.jobNumber} · {a.jobTitle}{' '}
                         </span>
                         {(height > 36 || resizing) && (
                           <span className="cal-event__sub">
