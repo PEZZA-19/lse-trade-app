@@ -15,18 +15,36 @@ const PLACE_LABEL: Record<(typeof PLACES_OF_WORK)[number], string> = {
   other: 'Elsewhere',
 };
 
-/** A job without a quote, for call-outs and small jobs. */
-export function NewJobSheet(props: { open: boolean; onClose: () => void; customerId?: string }) {
+/** What "Repeat Job" carries over from an earlier job. */
+export interface JobRepeat {
+  fromNumber: string;
+  customerId: string;
+  customerName: string;
+  siteId: string | null;
+  title: string;
+  description: string | null;
+  placeOfWork: (typeof PLACES_OF_WORK)[number];
+}
+
+type Props = { open: boolean; onClose: () => void; customerId?: string; repeat?: JobRepeat };
+
+/** A job without a quote, for call-outs and small jobs, or a repeat of an earlier job. */
+export function NewJobSheet(props: Props) {
   // Mounted only while open, so every opening starts from fresh defaults.
   return props.open ? <NewJobSheetInner {...props} /> : null;
 }
 
-function NewJobSheetInner(props: { open: boolean; onClose: () => void; customerId?: string }) {
-  const [customerId, setCustomerId] = useState(props.customerId ?? '');
+function NewJobSheetInner(props: Props) {
+  const repeat = props.repeat;
+  const [customerId, setCustomerId] = useState(repeat?.customerId ?? props.customerId ?? '');
   // undefined = use the customer's first site (most jobs need no extra tap)
-  const [chosenSite, setChosenSite] = useState<string>();
-  const [title, setTitle] = useState('');
-  const [place, setPlace] = useState<(typeof PLACES_OF_WORK)[number]>('sark');
+  const [chosenSite, setChosenSite] = useState<string | undefined>(
+    repeat ? (repeat.siteId ?? '') : undefined,
+  );
+  const [title, setTitle] = useState(repeat?.title ?? '');
+  const [place, setPlace] = useState<(typeof PLACES_OF_WORK)[number]>(
+    repeat?.placeOfWork ?? 'sark',
+  );
   const customers = useCustomers();
   const waiting = usePendingCustomers();
   const waitingPick = waiting.find((p) => p.ref === customerId);
@@ -48,7 +66,17 @@ function NewJobSheetInner(props: { open: boolean; onClose: () => void; customerI
   const submit = () => {
     if (!ready || create.isPending) return;
     create.mutate(
-      { customerId, siteId: siteId || null, title, placeOfWork: place },
+      {
+        customerId,
+        siteId: siteId || null,
+        title,
+        placeOfWork: place,
+        // Only carried over while the customer is unchanged.
+        description:
+          repeat && customerId === repeat.customerId
+            ? (repeat.description ?? undefined)
+            : undefined,
+      },
       {
         onSuccess: (r) => {
           close();
@@ -57,7 +85,11 @@ function NewJobSheetInner(props: { open: boolean; onClose: () => void; customerI
             navigate('/jobs');
             return;
           }
-          toast.show(`Job ${r.record.number} created`);
+          toast.show(
+            repeat
+              ? `Job ${r.record.number} created from ${repeat.fromNumber}`
+              : `Job ${r.record.number} created`,
+          );
           navigate(`/jobs/${r.record.id}`);
         },
       },
@@ -68,7 +100,7 @@ function NewJobSheetInner(props: { open: boolean; onClose: () => void; customerI
     <Sheet
       open={props.open}
       onClose={close}
-      title="New Job"
+      title={repeat ? 'Repeat Job' : 'New Job'}
       action={
         <Button
           variant="plain"
@@ -91,6 +123,8 @@ function NewJobSheetInner(props: { open: boolean; onClose: () => void; customerI
           footer={
             create.isError && !Object.keys(fields).length ? (
               <span style={{ color: 'var(--red)' }}>{create.error.message}</span>
+            ) : repeat ? (
+              `A new job like ${repeat.fromNumber}, starting Unassigned. Book its time and add materials as usual.`
             ) : (
               'For call-outs and small jobs. Jobs from a quote are created on the quote.'
             )
@@ -108,6 +142,11 @@ function NewJobSheetInner(props: { open: boolean; onClose: () => void; customerI
               disabled={!!props.customerId}
             >
               <option value="">Choose…</option>
+              {repeat &&
+                customers.data &&
+                !customers.data.items.some((c) => c.id === repeat.customerId) && (
+                  <option value={repeat.customerId}>{repeat.customerName}</option>
+                )}
               {customers.data?.items.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}

@@ -18,6 +18,7 @@ import { TimeSection } from './job/TimeSection';
 import { MaterialsSection } from './job/MaterialsSection';
 import { NotesSection } from './job/NotesSection';
 import { PhotosSection } from './job/PhotosSection';
+import { NewJobSheet } from './sheets/NewJobSheet';
 import { EditJobSheet, PLACE_LABEL as PLACE } from './job/EditJobSheet';
 import { useParams } from 'react-router';
 import { canSee } from '@lse/shared';
@@ -60,6 +61,7 @@ export function JobScreen() {
   const memberName = (id: string) => members.data?.find((m) => m.userId === id)?.name ?? 'Someone';
   const [assigning, setAssigning] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [repeating, setRepeating] = useState(false);
   const role = useMe().data?.role;
   // The accountant reads; subcontractors record work but don't change the job itself.
   const canEdit = !!role && role !== 'accountant' && role !== 'subcontractor';
@@ -409,6 +411,31 @@ export function JobScreen() {
           </List>
         </Section>
       )}
+      {canEdit && (
+        <Section>
+          <List>
+            <li>
+              <ButtonRow
+                onClick={() => setRepeating(true)}
+                title={<span className="row-action">Repeat Job…</span>}
+              />
+            </li>
+          </List>
+        </Section>
+      )}
+      <NewJobSheet
+        open={repeating}
+        onClose={() => setRepeating(false)}
+        repeat={{
+          fromNumber: `job ${j.number}`,
+          customerId: j.customerId,
+          customerName: j.customerName,
+          siteId: j.site?.id ?? null,
+          title: j.title,
+          description: j.description ?? null,
+          placeOfWork: j.placeOfWork,
+        }}
+      />
       {editing && <EditJobSheet job={j} onClose={() => setEditing(false)} />}
       <AssignSheet open={assigning} job={j} onClose={() => setAssigning(false)} />
       <AppointmentSheet state={booking} onClose={() => setBooking(null)} />
