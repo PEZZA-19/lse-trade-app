@@ -2,6 +2,7 @@ import {
   formatMinutes,
   formatPence,
   formatQty,
+  CONTACT_ROLE_LABELS,
   STAGE_CAUSE_LABEL,
   type JobLineDto,
 } from '@lse/shared';
@@ -33,7 +34,7 @@ import { usePendingEdits } from '../offline';
 import { overlayJob, SYNC_STATE_LABEL } from '../offline/overlay';
 import { StageDot, StagePicker, StagePill, useChangeStage } from '../components/Stage';
 import { formatDateTime } from './syncFormat';
-import { IconCalendar, IconJobs, IconQuotes } from '../components/icons';
+import { IconCalendar, IconJobs, IconPhone, IconQuotes } from '../components/icons';
 import {
   Button,
   ButtonRow,
@@ -291,6 +292,45 @@ export function JobScreen() {
               }
             />
           </li>
+          {j.site?.notes && (
+            <li>
+              <StaticRow>
+                <span className="row__main">
+                  <span className="row__sub">Access notes</span>
+                  <span className="row__title note-body">{j.site.notes}</span>
+                </span>
+              </StaticRow>
+            </li>
+          )}
+          {/* Who to ring about this job: contacts for this site, or for the customer generally. */}
+          {(customer.data?.contacts ?? [])
+            .filter((p) => p.phone && (!p.siteId || p.siteId === j.siteId))
+            .slice(0, 3)
+            .map((p) => (
+              <li key={p.id}>
+                <a className="row row__link" href={`tel:${p.phone}`}>
+                  <IconPhone width={22} height={22} color="var(--green)" aria-hidden />
+                  <span className="row__main">
+                    <span className="row__title">Call {p.name}</span>
+                    <span className="row__sub">
+                      {CONTACT_ROLE_LABELS[p.role]} · {p.phone}
+                    </span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          {customer.data?.phone &&
+            !customer.data.contacts.some((p) => p.phone === customer.data?.phone) && (
+              <li>
+                <a className="row row__link" href={`tel:${customer.data.phone}`}>
+                  <IconPhone width={22} height={22} color="var(--green)" aria-hidden />
+                  <span className="row__main">
+                    <span className="row__title">Call {j.customerName}</span>
+                    <span className="row__sub">{customer.data.phone}</span>
+                  </span>
+                </a>
+              </li>
+            )}
           {j.sourceQuoteId && (
             <li>
               <LinkRow

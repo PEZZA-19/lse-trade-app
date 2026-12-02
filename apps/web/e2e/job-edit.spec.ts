@@ -64,3 +64,35 @@ test('edit a job’s title, site, place and description; offline it waits and sy
     description: 'Trips when it rains',
   });
 });
+
+test('the job shows the site’s access notes and who to call', async ({ page }) => {
+  const session = await (await page.request.get('/api/auth/session')).json();
+  const headers = { 'x-csrf-token': session.csrfToken as string };
+  const stamp = Date.now();
+  const cust = await (
+    await page.request.post('/api/customers', {
+      data: {
+        name: `Call Test ${stamp}`,
+        phone: '01481 830999',
+        sites: [{ address: 'La Rue, Sark', notes: 'Gate code 4321' }],
+        contacts: [{ name: 'Pat Tenant', role: 'site_contact', phone: '07781 555000' }],
+      },
+      headers,
+    })
+  ).json();
+  const job = await (
+    await page.request.post('/api/jobs', {
+      data: { customerId: cust.id, siteId: cust.sites[0].id, title: 'No power' },
+      headers,
+    })
+  ).json();
+  await page.goto(`/jobs/${job.id}`);
+  await expect(page.getByText('Gate code 4321')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Call Pat Tenant/ })).toHaveAttribute(
+    'href',
+    'tel:07781 555000',
+  );
+  await expect(
+    page.getByRole('link', { name: new RegExp(`Call Call Test ${stamp}`) }),
+  ).toHaveAttribute('href', 'tel:01481 830999');
+});
