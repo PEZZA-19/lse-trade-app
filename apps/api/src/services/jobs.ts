@@ -86,6 +86,8 @@ export interface JobListQuery {
   /** "active" = jobs in an active stage (everything except Complete, Cancelled and inactive custom stages). */
   active?: boolean | undefined;
   customerId?: string | undefined;
+  /** Only jobs this person is assigned to ("Mine"). */
+  assignedTo?: string | undefined;
   limit: number;
   offset: number;
 }
@@ -95,6 +97,10 @@ export async function listJobs(tx: Tx, query: JobListQuery): Promise<Page<JobSum
   if (query.stageId) conds.push(tx`j.stage_id = ${query.stageId}`);
   if (query.active) conds.push(tx`st.is_active`);
   if (query.customerId) conds.push(tx`j.customer_id = ${query.customerId}`);
+  if (query.assignedTo)
+    conds.push(
+      tx`EXISTS (SELECT 1 FROM job_assignees a WHERE a.job_id = j.id AND a.user_id = ${query.assignedTo})`,
+    );
   if (query.q) {
     const p = `%${query.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
     conds.push(

@@ -2,6 +2,7 @@ import { formatMinutes, type MyTimeEntryDto } from '@lse/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client';
+import { useRunningTimer } from '../api/hooks';
 import { IconChevronLeft, IconChevronRight, IconClock } from '../components/icons';
 import {
   Button,
@@ -48,6 +49,7 @@ export function MyTimeScreen() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const total = days.reduce((t, d) => t + entries.reduce((s, e) => s + minutesOn(e, d), 0), 0);
   const thisWeek = sameDay(week, startOfWeek(new Date()));
+  const timer = useRunningTimer().data;
 
   return (
     <Page title="My Time" back={{ label: 'More', to: '/more' }}>
@@ -63,6 +65,11 @@ export function MyTimeScreen() {
           <IconChevronRight />
         </IconButton>
       </div>
+      {thisWeek && timer && (
+        <p className="sheet-hint" style={{ textAlign: 'center' }}>
+          Your timer on job {timer.jobNumber} is still running. It’s added here when you stop it.
+        </p>
+      )}
       {!thisWeek && (
         <p className="list-link" style={{ margin: '0 0 var(--space-3)' }}>
           <button

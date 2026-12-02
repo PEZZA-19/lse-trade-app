@@ -1185,9 +1185,13 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
     if (method === 'GET' && !id) {
       const stageId = query.get('stageId');
       const active = query.get('active') === 'true';
+      const mine = query.get('mine') === 'true';
       const items = db!.jobs
         .filter(
-          (j) => (!stageId || j.stageId === stageId) && (!active || stageRow(j.stageId).isActive),
+          (j) =>
+            (!stageId || j.stageId === stageId) &&
+            (!active || stageRow(j.stageId).isActive) &&
+            (!mine || db!.assignees.some((x) => x.jobId === j.id && x.userId === DEMO_USER.id)),
         )
         .sort((x, y) => y.seq - x.seq)
         .map(jobSummary)

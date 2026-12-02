@@ -47,7 +47,7 @@ export function JobsScreen() {
   const items = (jobs.data?.items ?? []).map((j) => overlayJob(j, edits.get(j.id), stages.data));
   const byKey = (k: SystemStageKey) => stages.data?.find((s) => s.systemKey === k);
   const filterStage = stages.data?.find((s) => s.id === filter);
-  const isStageFilter = filter !== 'active' && filter !== 'all';
+  const isStageFilter = filter !== 'active' && filter !== 'all' && filter !== 'mine';
 
   /** Quick actions on a swipe: the next usual step, a pause, and every stage. */
   const swipeActions = (j: JobSummaryDto): SwipeAction[] => {
@@ -111,6 +111,7 @@ export function JobsScreen() {
         onChange={(v) => (v === 'stage' ? setPickingFilter(true) : setFilter(v))}
         options={[
           { value: 'active', label: 'Active' },
+          { value: 'mine', label: 'Mine' },
           { value: 'all', label: 'All' },
           { value: 'stage', label: filterStage ? filterStage.name : 'By Stage' },
         ]}
@@ -133,18 +134,22 @@ export function JobsScreen() {
               ? 'No matches'
               : filter === 'active'
                 ? 'All clear'
-                : isStageFilter
-                  ? 'None here'
-                  : 'No jobs yet'
+                : filter === 'mine'
+                  ? 'Nothing assigned to you'
+                  : isStageFilter
+                    ? 'None here'
+                    : 'No jobs yet'
           }
           message={
             q
               ? `No job matches “${q}”.`
               : filter === 'active'
                 ? 'No active jobs. Accepted quotes become jobs in one tap.'
-                : isStageFilter
-                  ? `No jobs are in ${filterStage?.name ?? 'this stage'}.`
-                  : 'Create a job for a call-out, or from an accepted quote.'
+                : filter === 'mine'
+                  ? 'Active jobs you’re assigned to show here.'
+                  : isStageFilter
+                    ? `No jobs are in ${filterStage?.name ?? 'this stage'}.`
+                    : 'Create a job for a call-out, or from an accepted quote.'
           }
           action={
             !q && !isStageFilter ? (

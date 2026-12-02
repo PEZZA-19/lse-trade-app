@@ -225,7 +225,7 @@ export const useQuote = (id: string) =>
     queryFn: () => api<QuoteDetailDto>('GET', `/quotes/${id}`),
   });
 
-/** filter: 'active', 'all', or a stage id. */
+/** filter: 'active', 'all', 'mine' (active and assigned to me), or a stage id. */
 export const useJobs = (filter: string, q?: string) =>
   useQuery({
     queryKey: keys.jobs(filter, q),
@@ -233,8 +233,10 @@ export const useJobs = (filter: string, q?: string) =>
       api<Page<JobSummaryDto>>(
         'GET',
         `/jobs${qs({
-          active: filter === 'active' ? true : undefined,
-          stageId: filter !== 'active' && filter !== 'all' ? filter : undefined,
+          active: filter === 'active' || filter === 'mine' ? true : undefined,
+          mine: filter === 'mine' ? true : undefined,
+          stageId:
+            filter !== 'active' && filter !== 'all' && filter !== 'mine' ? filter : undefined,
           q,
           limit: 100,
         })}`,

@@ -304,3 +304,21 @@ describe('my time', () => {
     expect((await s.req('GET', '/api/my-time?from=x&to=y')).status).toBe(422);
   });
 });
+
+describe('jobs: Mine', () => {
+  it('lists only active jobs I am assigned to', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const staff = await member(c, 'staff');
+    const a = (await c.req('POST', '/api/jobs', { customerId: cust.id, title: 'Mine A' })).body;
+    const b = (await c.req('POST', '/api/jobs', { customerId: cust.id, title: 'Not mine' })).body;
+    expect(
+      (await c.req('POST', `/api/jobs/${a.id}/assignees`, { userId: staff.id })).status,
+    ).toBeLessThan(300);
+    const s = await staff.client();
+    const r = await s.req('GET', '/api/jobs?mine=true&active=true&limit=200');
+    const ids = r.body.items.map((j: { id: string }) => j.id);
+    expect(ids).toContain(a.id);
+    expect(ids).not.toContain(b.id);
+  });
+});

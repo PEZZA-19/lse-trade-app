@@ -530,10 +530,15 @@ export function createApp(deps: AppDeps) {
       .transform((v) => v === 'true')
       .optional(),
     customerId: z.uuid().optional(),
+    mine: z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
   });
   app.get('/api/jobs', async (c) => {
-    const q = parse(jobListQuery, c.req.query());
-    return c.json(await c.var.tx((tx) => jobs.listJobs(tx, q)));
+    const { mine, ...q } = parse(jobListQuery, c.req.query());
+    const query = { ...q, assignedTo: mine ? c.var.auth.userId : undefined };
+    return c.json(await c.var.tx((tx) => jobs.listJobs(tx, query)));
   });
   app.post('/api/jobs', async (c) => {
     const input = parse(jobCreate, await jsonBody(c.req));
