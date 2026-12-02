@@ -202,8 +202,9 @@ export const useCustomer = (id: string) =>
     enabled: !!id,
   });
 
-export const useQuotes = (status?: QuoteStatus, q?: string) =>
+export const useQuotes = (status?: QuoteStatus, q?: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: keys.quotes(status, q),
     queryFn: ({ signal }) =>
       api<Page<QuoteSummaryDto>>('GET', `/quotes${qs({ status, q, limit: 100 })}`, undefined, {

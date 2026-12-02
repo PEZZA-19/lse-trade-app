@@ -22,7 +22,8 @@ import { NewQuoteSheet } from './sheets/NewQuoteSheet';
 import { Sheet } from '../components/Sheet';
 
 export function CustomersScreen() {
-  const [search, setSearch] = useState('');
+  // Opened from Today's search with ?q=: start with that search.
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') ?? '');
   const q = useDebounced(search.trim());
   const [adding, setAdding] = useState(false);
   const [waiting, setWaiting] = useState<{ ref: string; name: string } | null>(null);

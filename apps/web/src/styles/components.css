@@ -2947,3 +2947,10 @@ a.btn {
   content: ' · Waiting to sync';
   font-weight: 600;
 }
+
+/* "See all 12 jobs" under Today's search results. */
+.search-more {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}

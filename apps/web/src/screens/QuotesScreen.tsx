@@ -33,7 +33,8 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 export function QuotesScreen() {
   const [filter, setFilter] = useState<Filter>('all');
-  const [search, setSearch] = useState('');
+  // Opened from Today's search with ?q=: start with that search.
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') ?? '');
   const [adding, setAdding] = useState(false);
   const q = useDebounced(search.trim());
   const quotes = useQuotes(filter === 'all' ? undefined : (filter as QuoteStatus), q);

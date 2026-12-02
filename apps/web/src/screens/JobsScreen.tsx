@@ -33,7 +33,8 @@ import { NewJobSheet } from './sheets/NewJobSheet';
 export function JobsScreen() {
   // 'active', 'all', or a stage id
   const [filter, setFilter] = useState('active');
-  const [search, setSearch] = useState('');
+  // Opened from Today's search with ?q=: start with that search.
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') ?? '');
   const [adding, setAdding] = useState(false);
   const [pickingFilter, setPickingFilter] = useState(false);
   const [moving, setMoving] = useState<JobSummaryDto | null>(null);

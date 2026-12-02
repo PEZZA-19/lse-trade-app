@@ -67,7 +67,12 @@ export async function listCustomers(
 ): Promise<Page<CustomerDto>> {
   const pattern = query.q ? `%${query.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
   const where = pattern
-    ? tx`archived_at IS NULL AND (name ILIKE ${pattern} OR email ILIKE ${pattern} OR phone ILIKE ${pattern})`
+    ? // Also finds a customer by one of their sites' addresses or names, or a contact's name.
+      tx`archived_at IS NULL AND (name ILIKE ${pattern} OR email ILIKE ${pattern} OR phone ILIKE ${pattern}
+          OR EXISTS (SELECT 1 FROM sites s WHERE s.customer_id = customers.id
+                       AND (s.address ILIKE ${pattern} OR s.label ILIKE ${pattern}))
+          OR EXISTS (SELECT 1 FROM contacts p WHERE p.customer_id = customers.id
+                       AND p.name ILIKE ${pattern}))`
     : tx`archived_at IS NULL`;
   const rows = await tx<(CustomerRow & { total: number })[]>`
     SELECT ${tx.unsafe(COLS)}, count(*) OVER ()::int AS total

@@ -180,3 +180,25 @@ describe('sites and contacts added offline (replayed with the same key)', () => 
     expect(after.contacts.filter((p: { name: string }) => p.name === 'Jo New')).toHaveLength(1);
   });
 });
+
+describe('finding a customer', () => {
+  it('by a site address or name, or a contact’s name, as well as their own details', async () => {
+    const c = await client();
+    const stamp = crypto.randomUUID().slice(0, 8);
+    const made = await c.req('POST', '/api/customers', {
+      name: `Search ${stamp}`,
+      sites: [{ address: `Rue ${stamp} Mill, Sark`, label: `Barn${stamp}` }],
+      contacts: [{ name: `Tenant${stamp} Le Feuvre`, role: 'site_contact' }],
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    for (const q of [`Rue ${stamp}`, `Barn${stamp}`, `Tenant${stamp}`, `Search ${stamp}`]) {
+      const r = await c.req('GET', `/api/customers?q=${encodeURIComponent(q)}`);
+      expect(
+        r.body.items.map((x: { id: string }) => x.id),
+        q,
+      ).toEqual([made.body.id]);
+    }
+    const none = await c.req('GET', `/api/customers?q=${encodeURIComponent(`zz${stamp}`)}`);
+    expect(none.body.items).toHaveLength(0);
+  });
+});
