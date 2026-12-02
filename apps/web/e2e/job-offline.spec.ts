@@ -40,7 +40,7 @@ test('log time, add a material and a note with no signal: waiting on the job, sy
     page.getByText(`No signal: 1 h 30 min on job ${job.number} is saved on this phone`),
   ).toBeVisible();
   const waitingTime = time.getByTestId('pending-row').filter({ hasText: 'E2E offline time' });
-  await expect(waitingTime).toContainText('Waiting to sync');
+  await expect(waitingTime).toContainText('Waiting');
   await expect(waitingTime).toContainText('1 h 30 min');
 
   // A material.

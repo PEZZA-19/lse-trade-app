@@ -118,7 +118,7 @@ export function EditJobSheet(props: { job: JobDetailDto; onClose: () => void }) 
       >
         <List className="form-list">
           <TextField
-            label="What’s the job?"
+            label="Title"
             value={f.title}
             onChange={(e) => setF({ ...f, title: e.target.value })}
             placeholder="Required"

@@ -27,9 +27,9 @@ test('edit a job’s title, site, place and description; offline it waits and sy
   await expect(page.getByRole('heading', { name: `Job ${job.number}` })).toBeVisible();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   let sheet = page.getByRole('dialog', { name: 'Edit Job' });
-  await sheet.getByLabel('What’s the job?').fill('');
+  await sheet.getByLabel('Title', { exact: true }).fill('');
   await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled();
-  await sheet.getByLabel('What’s the job?').fill('Fault find: shed lights');
+  await sheet.getByLabel('Title', { exact: true }).fill('Fault find: shed lights');
   await sheet.locator('select').first().selectOption({ label: 'Shed · Le Port, Sark' });
   await sheet.locator('select').nth(1).selectOption({ label: 'Guernsey' });
   await sheet.getByLabel('Description').fill('Trips when it rains');
@@ -43,7 +43,7 @@ test('edit a job’s title, site, place and description; offline it waits and sy
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   sheet = page.getByRole('dialog', { name: 'Edit Job' });
-  await sheet.getByLabel('What’s the job?').fill('Fault find: shed and barn');
+  await sheet.getByLabel('Title', { exact: true }).fill('Fault find: shed and barn');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(`No signal: job ${job.number} is saved on this phone`)).toBeVisible();
   await expect(page.getByText('Fault find: shed and barn').first()).toBeVisible();

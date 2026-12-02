@@ -109,7 +109,7 @@ function NewQuoteSheetInner(props: { open: boolean; onClose: () => void; custome
                 <optgroup label="Added on this phone, waiting to sync">
                   {waiting.map((p) => (
                     <option key={p.ref} value={p.ref}>
-                      {p.name} (waiting to sync)
+                      {p.name} (waiting)
                     </option>
                   ))}
                 </optgroup>

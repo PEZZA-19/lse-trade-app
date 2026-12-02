@@ -12,19 +12,19 @@ export function PendingRow(props: {
   state: SyncState;
   meta?: ReactNode;
 }) {
-  const label = SYNC_STATE_LABEL[props.state];
   return (
     <li data-testid="pending-row">
       <StaticRow>
         <span className="row__main">
           <span className="row__title">{props.title}</span>
-          <span className="row__sub">{[props.sub, label].filter(Boolean).join(' · ')}</span>
+          {props.sub && <span className="row__sub">{props.sub}</span>}
         </span>
         <span className="row__meta">
           {props.meta}
           {props.meta ? ' ' : null}
           <Pill tone={props.state === 'attention' ? 'red' : 'orange'}>
-            {props.state === 'attention' ? 'Needs you' : 'Waiting'}
+            <span aria-hidden>{props.state === 'attention' ? 'Needs you' : 'Waiting'}</span>
+            <span className="visually-hidden">{SYNC_STATE_LABEL[props.state]}</span>
           </Pill>
         </span>
       </StaticRow>

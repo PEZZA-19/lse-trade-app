@@ -220,7 +220,7 @@ test('offline: add a customer, then a quote and a job for them, all sent in orde
   const sheet = page.getByRole('dialog', { name: 'New Quote' });
   await sheet
     .getByRole('combobox', { name: 'Customer' })
-    .selectOption({ label: `${name} (waiting to sync)` });
+    .selectOption({ label: `${name} (waiting)` });
   // Their address from the offline customer is offered as the site.
   await expect(sheet.getByRole('combobox', { name: 'Site' })).toHaveValue(/#site:0$/);
   await sheet.getByLabel('Title').fill(`Chain quote ${stamp}`);
@@ -232,7 +232,7 @@ test('offline: add a customer, then a quote and a job for them, all sent in orde
   await page.getByRole('button', { name: 'New job' }).first().click();
   await page
     .getByRole('combobox', { name: 'Customer' })
-    .selectOption({ label: `${name} (waiting to sync)` });
+    .selectOption({ label: `${name} (waiting)` });
   await page.getByLabel('What’s the job?').fill(`Chain job ${stamp}`);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByText(/the job is saved on this phone/)).toBeVisible();

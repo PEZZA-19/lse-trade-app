@@ -117,7 +117,7 @@ function NewJobSheetInner(props: { open: boolean; onClose: () => void; customerI
                 <optgroup label="Added on this phone, waiting to sync">
                   {waiting.map((p) => (
                     <option key={p.ref} value={p.ref}>
-                      {p.name} (waiting to sync)
+                      {p.name} (waiting)
                     </option>
                   ))}
                 </optgroup>
