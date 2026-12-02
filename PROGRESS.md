@@ -1157,3 +1157,53 @@ Open questions:
 - Q50. Two people booking the same person into the same slot while both are offline: both bookings
   go through when they sync (as they would online; the Schedule shows the overlap side by side).
   Should the app warn about clashes when booking?
+
+## Session 9, Wed 2 Dec 2026 (afternoon, Joe: "carry on building and refining the app with the rest of my usage")
+
+Picked up the morning's interrupted session (its offline time/material/note work was finished and
+committed first). Refunds not started (not approved yet).
+
+Done:
+
+- **Offline: time, materials and notes** (d7799a2). Logging time by hand, adding a material and
+  adding a note work with no signal: saved in the outbox with an Idempotency-Key, shown on the job
+  as "Waiting" rows, named on the Sync screen ("Time logged", "Material added", "Note added").
+  `POST /jobs/:id/timesheets|lines|notes` are idempotent, so a retry never adds twice. A queued
+  material from a subcontractor is still refused (no prices for them).
+- **Edit customers, sites and contacts** (16cf722). Customer page: Edit (name, phone, email,
+  billing address, markup %, team-only notes), tap a site (address, name, access notes) or a
+  contact (name, role, phone, email, site), and Delete Contact with a confirmation step. Only
+  changed fields are sent. `PATCH /customers/:id` now takes If-Match (409 with the current copy).
+  Who: everyone who records work; accountants and subcontractors get 403 (they only read / only
+  see their jobs); a customer's markup is pricing, so only people who can see prices may change it.
+- **Edit a job** (16cf722): title, site (the customer's sites), Sark/Guernsey/Elsewhere and the
+  description, through the outbox (works offline, conflicts go to Sync). Subcontractors and the
+  accountant may still move a job's stage but not change its details (403).
+- **Double-booking warning** (2058bd0, Q50 default): booking or moving an appointment for someone
+  who already has one overlapping that day shows "Double booking. Sam Spark is already booked
+  09:00–12:00 on job 320 (…). You can still book it." Touching times (one ends 11:00, the next
+  starts 11:00) don't count; "Anyone" never warns. Uses the cached Schedule, so it works offline.
+  Not blocking. Dragging on the Schedule doesn't warn yet.
+- **Offline: quotes and jobs for a customer added with no signal** (f23f933, replaces Q27). The
+  New Quote / New Job pickers list offline customers under "Added on this phone, waiting to sync".
+  The outbox sends the customer first, then writes its real id (and its first site) into the
+  waiting quote and job before sending them. If the customer needs fixing in Sync, the quote and
+  job wait for it.
+- **Offline: customer details** (b783b10). Editing a customer's details goes through the outbox
+  too (If-Match; "Keep mine / Use theirs" on Sync; "Waiting to sync" under the name). Sites and
+  contacts still need signal.
+- **Polish from iPhone screenshots** (44fa1ec): one-line "Title" label on Edit Job, one "Waiting"
+  pill on waiting rows, shorter "(waiting)" tag in pickers.
+- **Test fix** (5c88f1b): the billRead and proposals tests built their own app with the default
+  sign-in limit, so running the suite several times within 15 minutes failed with 429. Now they
+  use the test limits.
+- Tried and reverted: making Bank and Cash leave out payments dated before the opening balance
+  (Q48). It changes the balance sheet and cash-flow figures in four ledger tests and Joe hasn't
+  answered, and the private demo has no such payments, so it stays as it was until he decides.
+
+Defaults chosen this session (reversible; Joe to confirm):
+
+- Q50: warn about double bookings but allow them.
+- Q51 (new): accountants and subcontractors can't edit customers, sites, contacts or job details
+  (stage changes still allowed); field workers can edit them but not a customer's markup.
+
