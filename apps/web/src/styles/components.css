@@ -3094,3 +3094,11 @@ a.btn {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+/* Jobs list: the customer, booking, checklist and site get two lines before trimming. */
+.list--jobs .row__sub {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

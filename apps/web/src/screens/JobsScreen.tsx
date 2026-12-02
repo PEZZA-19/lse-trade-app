@@ -167,7 +167,7 @@ export function JobsScreen() {
             </>
           }
         >
-          <List label="Jobs">
+          <List label="Jobs" className="list--jobs">
             {items.map((j) => (
               <li key={j.id}>
                 <SwipeRow actions={swipeActions(j)}>
