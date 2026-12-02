@@ -1221,6 +1221,19 @@ Later in session 9:
   (no quotes without Quotes access, no invoices without Financials). "See all N" opens the list
   with the search filled in. With no signal it searches what's already on the phone and says so.
 
+- **Copy a quote** (2580e5c): "Copy to a New Quote…" on any quote starts a new draft with its
+  lines and notes, for the same customer or another (works offline too).
+- **Archive / Restore customers** (13eadb1): hidden from the list, search and pickers; jobs,
+  quotes, invoices and credit are kept. "Archived Customers" link under the list.
+- **Job page: access notes and Call** (ab1b5c9): the site's access notes, and one-tap Call for the
+  site contact(s) and the customer.
+- **Overdue tile on Today** (c0fc15f): "£X overdue on N invoices" for people with Financials,
+  opening Invoices on Overdue.
+- **Correct a note** (77ec30e, migration 0034): the writer can edit their note (shown "edited");
+  the owner can still delete anyone's.
+- **My Time** (7f09a68): More › My Time shows your own hours week by week (per day and week
+  totals, overnight entries split by day), for everyone including subcontractors. No money.
+
 Defaults chosen this session (reversible; Joe to confirm):
 
 - Q50: warn about double bookings but allow them.
