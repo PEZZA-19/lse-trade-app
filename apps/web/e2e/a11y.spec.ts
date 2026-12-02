@@ -67,3 +67,33 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(failures, failures.join('\n')).toEqual([]);
   });
 }
+
+// Sheets (dialogs) opened from the common places.
+test('no accessibility failures in the common sheets', async ({ page }) => {
+  test.setTimeout(120_000);
+  const jobs = await (await page.request.get('/api/jobs?active=true')).json();
+  const failures: string[] = [];
+  const check = async (name: string) => {
+    const dialog = page.getByRole('dialog').last();
+    await expect(dialog).toBeVisible();
+    await page.waitForTimeout(400); // let it finish sliding in
+    const r = await new AxeBuilder({ page })
+      .include('[role="dialog"]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    for (const v of r.violations)
+      failures.push(`${name} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
+    await page.keyboard.press('Escape');
+  };
+  await page.goto('/home');
+  for (const b of ['New job', 'New quote', 'Customer', 'Book']) {
+    await page.getByRole('group', { name: 'Create' }).getByRole('button', { name: b }).click();
+    await check(`Today › ${b}`);
+  }
+  await page.goto(`/jobs/${jobs.items[0].id}`);
+  for (const b of ['Customer Sign-off…', 'Repeat Job…']) {
+    await page.getByRole('button', { name: b }).click();
+    await check(`Job › ${b}`);
+  }
+  expect(failures, failures.join('\n')).toEqual([]);
+});
