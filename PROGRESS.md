@@ -1328,6 +1328,9 @@ per-customer chase interval (Q53); more code splitting.
 - **Jobs list on a phone** (3aa0669): each job's details get two lines before trimming, so the
   booking time shows.
 - Accessibility checks now include Saved Checklists and the Add to Checklist sheet (13786ad).
+- **Reminder when invoicing with open items**: moving a job to To Invoice while checklist items
+  are unticked still moves it, and says "N checklist items not ticked yet on job …" (a
+  reminder, not a block: Q61).
 
 Defaults chosen this session (reversible; Joe to confirm):
 
@@ -1337,6 +1340,8 @@ Defaults chosen this session (reversible; Joe to confirm):
   of Q54 for now). Should it be on by default?
 - Q59 (new): saved checklists are kept by the owner only, and come with three example
   electrical lists. Should staff be able to save lists too? Want different starter lists?
+- Q61 (new): moving a job to To Invoice with unticked checklist items only shows a reminder.
+  Should it ask first, or block until they're ticked?
 - Q60 (new): a repeat job made with no signal doesn't copy the checklist (the job is made
   later, when the phone is back online); add it by hand from Saved Checklists.
 
@@ -1348,5 +1353,4 @@ All work committed, not pushed (Joe approves each upload). Private demo rebuilt 
 (3 skipped) with 1 failure that passed on rerun (desktop, offline contact edit: a phone number
 briefly showed in a contact's name; a timing flake to watch, the screen wasn't changed this
 session), PWA offline 3; typecheck and lint clean.
-Next ideas: reorder checklist items; a "checklist not finished" warning when moving a job to To
-Invoice; per-customer quote chase interval (Q53).
+Next ideas: reorder checklist items; per-customer quote chase interval (Q53).

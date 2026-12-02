@@ -25,6 +25,16 @@ test('a job checklist: paste a list, tick items (with no signal too), reword and
   await expect(isolate).not.toBeChecked();
   await expect(page.getByText('0 of 3 done.')).toBeVisible();
 
+  // Moving it to To Invoice with items open is allowed, with a reminder.
+  await page.getByRole('button', { name: /^Stage / }).click();
+  await page
+    .getByRole('listbox', { name: 'Stage' })
+    .getByRole('option', { name: 'To Invoice', exact: true })
+    .click();
+  await expect(
+    page.getByText(`3 checklist items not ticked yet on job ${job.number}.`),
+  ).toBeVisible();
+
   await isolate.click();
   await expect(isolate).toBeChecked();
   await expect(page.getByText('1 of 3 done.')).toBeVisible();

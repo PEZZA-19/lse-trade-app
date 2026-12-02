@@ -19,6 +19,7 @@ import { MaterialsSection } from './job/MaterialsSection';
 import { NotesSection } from './job/NotesSection';
 import { TasksSection } from './job/TasksSection';
 import { useTasks } from '../api/jobDetail';
+import { useToast } from '../components/Toast';
 import { PhotosSection } from './job/PhotosSection';
 import { NewJobSheet } from './sheets/NewJobSheet';
 import { EditJobSheet, PLACE_LABEL as PLACE } from './job/EditJobSheet';
@@ -76,6 +77,7 @@ export function JobScreen() {
   const customer = useCustomer(job.data?.customerId ?? '');
   const siteEdited = !!edit && 'siteId' in edit.changes;
   const tasks = useTasks(id);
+  const toast = useToast();
 
   if (job.isPending)
     return (
@@ -150,7 +152,15 @@ export function JobScreen() {
               value={pending?.id ?? j.stage.id}
               options={options}
               disabled={!!pending}
-              onChange={(to) => change(j, to)}
+              onChange={(to) => {
+                change(j, to);
+                // A reminder, not a block: the office may invoice before every box is ticked.
+                const open = (tasks.data ?? []).filter((t) => !t.doneAt).length;
+                if (to.systemKey === 'to_invoice' && open > 0)
+                  toast.show(
+                    `${open} checklist item${open === 1 ? '' : 's'} not ticked yet on job ${j.number}.`,
+                  );
+              }}
             />
           </li>
         </List>
