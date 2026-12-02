@@ -1124,3 +1124,36 @@ Open questions:
   left out of Bank and Cash? The private demo has none, so it isn't affected yet.
 - Q49. The phone change gives every list row title up to two lines. Is that fine everywhere, or
   should some lists stay on one line?
+
+## Session 8, Wed 2 Dec 2026
+
+Done:
+
+- **Schedule: resize by the bottom edge** (abe329a). Drag the grip at the bottom of an appointment
+  to change its end time (15-minute steps, 15 minutes minimum, stops at midnight unless it already
+  runs overnight). Toast: "Job N now ends at HH:MM". Works with mouse and touch.
+- **Schedule: filter by person** (abe329a). "Show appointments for" picker: Everyone, each member,
+  or "Not given to anyone". Kept in the URL (`?who=`), and highlighted when a filter is on.
+- **Book and assign with no signal** (abe329a). Booking, moving an appointment and assigning or
+  removing a person are saved in the outbox when there's no signal and sent later with the same
+  Idempotency-Key. `POST /jobs/:id/appointments` is now idempotent, so a retry never double-books.
+  Unsent bookings show as dashed "Waiting to sync" items on the Schedule and as a "Waiting" row
+  on the job. The Sync screen names them ("Appointment booked", "Person assigned", …).
+- **Reorder job stages** (abe329a). Settings › Job stages › Change order: drag the grips, or use
+  the arrow keys on a grip (VoiceOver: "Move X, position i of n"). Owner only
+  (`PUT /api/job-stages/order`). If someone else added or removed a stage meanwhile, the server
+  answers 409 and nothing changes. The numeric Order field was removed from the edit sheet.
+- **Offline part 3: unsent changes survive a reload** (abe329a). After closing and reopening the
+  app with no signal, the Jobs and Quotes lists, the job page and the quote editor show the values
+  still waiting in the outbox (labelled "Waiting to sync", or "Needs you in Sync" if a send
+  failed). Lists keep showing their saved copy instead of "Couldn't load" when offline.
+- Box was refreshed again: reinstalled node_modules and repaired `.devdb`.
+
+Tests: shared 201 + 1 skipped, API 252, web unit 80, e2e 94 passed + 3 skipped (mobile + desktop),
+PWA offline 2 passed.
+
+Open questions:
+
+- Q50. Two people booking the same person into the same slot while both are offline: both bookings
+  go through when they sync (as they would online; the Schedule shows the overlap side by side).
+  Should the app warn about clashes when booking?
