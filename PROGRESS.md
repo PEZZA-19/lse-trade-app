@@ -1308,3 +1308,45 @@ end-to-end run was loading the machine, then passed alone and in the full rerun:
 to watch.) Private demo rebuilt and smoke-tested (now also opens a customer statement). Next ideas, smallest first: statements from
 the Invoices list for every customer at once; sign-off moving the job to To Invoice (Q54); a
 per-customer chase interval (Q53); more code splitting.
+
+## Session 10, Wed 2 Dec 2026 (evening, Joe: use the rest of this week's usage)
+
+- **Job checklist** (2508409): each job has a Checklist. Paste a list (one per line; bullets and
+  numbers are tidied away) or add items one by one. Anyone working on the job (owner, staff,
+  subcontractors) ticks items off; a tick shows who and when, and works with no signal (shown
+  as Waiting, sent once back online; sending it twice is harmless). Whoever added an item, or
+  the owner, can reword or remove it. Accountants read only. Table `job_tasks` (migration 0035,
+  tenant RLS); API `GET/POST /api/jobs/:id/tasks`, `PATCH/DELETE /api/tasks/:id`.
+- **Checklist progress on the Jobs list** (8bdfced): "Checklist 2/4" in each job's details.
+- **Repeat Job copies the checklist**, unticked (3231a17).
+- **Sign-off can finish the job** (91a9fc5): the Customer Sign-off sheet has a switch "Move the
+  job to To Invoice", off unless ticked (for the owner and staff, on jobs still being worked).
+- **Saved checklists** (9d3f9b8): More › Saved Checklists. The owner keeps lists such as
+  "Consumer unit change", "Periodic inspection (EICR)" and "Before leaving site" (examples
+  included); everyone sees them in Add to Checklist and drops one in with a tap. Stored on the
+  business (migration 0036); `GET/PUT /api/checklist-templates` (PUT is owner only).
+- **Jobs list on a phone** (3aa0669): each job's details get two lines before trimming, so the
+  booking time shows.
+- Accessibility checks now include Saved Checklists and the Add to Checklist sheet (13786ad).
+
+Defaults chosen this session (reversible; Joe to confirm):
+
+- Q57 (new): who can do what on a checklist: everyone except the accountant adds and ticks;
+  rewording and removing is for whoever added the item, or the owner.
+- Q58 (new): Sign-off doesn't move the job unless the switch is ticked each time (answers part
+  of Q54 for now). Should it be on by default?
+- Q59 (new): saved checklists are kept by the owner only, and come with three example
+  electrical lists. Should staff be able to save lists too? Want different starter lists?
+- Q60 (new): a repeat job made with no signal doesn't copy the checklist (the job is made
+  later, when the phone is back online); add it by hand from Saved Checklists.
+
+## Where session 10 stopped (Wed 2 Dec 2026, ~18:05 Guernsey, usage ~90%)
+
+All work committed, not pushed (Joe approves each upload). Private demo rebuilt and smoke-tested
+(now also adds a saved checklist to a job and ticks it). Tests at the stop
+(fresh seed): shared 203 passed (1 skipped), API 271, web unit 107, end-to-end 153 passed
+(3 skipped) with 1 failure that passed on rerun (desktop, offline contact edit: a phone number
+briefly showed in a contact's name; a timing flake to watch, the screen wasn't changed this
+session), PWA offline 3; typecheck and lint clean.
+Next ideas: reorder checklist items; a "checklist not finished" warning when moving a job to To
+Invoice; per-customer quote chase interval (Q53).
