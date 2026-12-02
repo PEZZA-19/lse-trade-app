@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import { keys, usePricesVisible } from '../../api/hooks';
+import { NeedsAttentionError, saveCustomer, type SaveResult } from '../../offline';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, List, Section, SelectField, TextAreaField, TextField } from '../../components/ui';
@@ -75,9 +76,22 @@ export function EditCustomerSheet(props: { customer: CustomerDetailDto; onClose:
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.value }));
   const markupBp = percentToMarkup(f.markup);
-  const m = useCustomerChange(c.id, (patch: Record<string, unknown>) =>
-    api('PATCH', `/customers/${c.id}`, patch, { ifMatch: c.version }),
-  );
+  const qc = useQueryClient();
+  // Through the outbox like job edits: saved on this phone first, so it works with no signal.
+  const m = useMutation({
+    mutationFn: async (patch: Record<string, unknown>): Promise<SaveResult> => {
+      const before = qc.getQueryData<CustomerDetailDto>(keys.customer(c.id));
+      const r = await saveCustomer(c.id, patch);
+      if (r === 'queued' && before)
+        qc.setQueryData<CustomerDetailDto>(keys.customer(c.id), { ...before, ...patch });
+      return r;
+    },
+    onSettled: (r) => {
+      if (r !== 'synced') return;
+      void qc.invalidateQueries({ queryKey: keys.customer(c.id) });
+      for (const k of ['customers', 'jobs', 'quotes']) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
   const { markup: _m, ...text } = f;
   const patch: Record<string, unknown> = changedFields(
     {
@@ -95,7 +109,22 @@ export function EditCustomerSheet(props: { customer: CustomerDetailDto; onClose:
   const save = () => {
     if (!valid || m.isPending) return;
     if (!Object.keys(patch).length) return props.onClose();
-    m.mutate(patch, { onSuccess: () => (toast.show(`${f.name.trim()} saved`), props.onClose()) });
+    m.mutate(patch, {
+      onSuccess: (r) => {
+        toast.show(
+          r === 'queued'
+            ? `No signal: ${f.name.trim()} is saved on this phone and will sync.`
+            : `${f.name.trim()} saved`,
+        );
+        props.onClose();
+      },
+      onError: (e) => {
+        if (e instanceof NeedsAttentionError) {
+          toast.show(e.message, { tone: 'error' });
+          props.onClose();
+        }
+      },
+    });
   };
   return (
     <Sheet

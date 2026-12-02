@@ -1,4 +1,10 @@
-import type { JobDetailDto, JobSummaryDto, Page, QuoteDetailDto } from '@lse/shared';
+import type {
+  CustomerDetailDto,
+  JobDetailDto,
+  JobSummaryDto,
+  Page,
+  QuoteDetailDto,
+} from '@lse/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { useMemo, useSyncExternalStore } from 'react';
 import { api, ApiError } from '../api/client';
@@ -47,7 +53,10 @@ export function initOffline(qc: QueryClient) {
           return;
         }
         qc.setQueryData([entity, id], record);
-        void qc.invalidateQueries({ queryKey: [entity === 'job' ? 'jobs' : 'quotes'] });
+        void qc.invalidateQueries({ queryKey: [`${entity}s`] });
+        if (entity === 'customer')
+          // Their name shows on jobs and quotes too.
+          for (const k of ['jobs', 'quotes']) void qc.invalidateQueries({ queryKey: [k] });
         if (entity === 'job') {
           void qc.invalidateQueries({ queryKey: ['timer'] });
           void qc.invalidateQueries({ queryKey: ['appointments'] });
@@ -162,7 +171,7 @@ export class NeedsAttentionError extends Error {}
  * Resolves 'synced' (server confirmed) or 'queued' (safely on this device, will sync).
  */
 async function save(
-  entity: 'job' | 'quote',
+  entity: Entity,
   id: string,
   label: string,
   changes: Fields,
@@ -258,6 +267,19 @@ export async function saveQuote(id: string, changes: Fields): Promise<SaveResult
     return 'synced';
   }
   return save('quote', id, q.number, changes, q);
+}
+
+/**
+ * A customer's details (name, phone, email, billing address, notes, markup) through the outbox,
+ * so they can be changed with no signal. Sites and contacts still need a connection.
+ */
+export async function saveCustomer(id: string, changes: Fields): Promise<SaveResult> {
+  const c = qcRef!.getQueryData<CustomerDetailDto>(['customer', id]);
+  if (!c) {
+    await api('PATCH', `/customers/${id}`, changes);
+    return 'synced';
+  }
+  return save('customer', id, c.name, changes, c);
 }
 
 export type CreateResult<T> = { status: 'created'; record: T } | { status: 'queued' };

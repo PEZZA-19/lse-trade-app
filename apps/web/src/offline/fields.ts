@@ -1,8 +1,8 @@
-import type { JobDetailDto, QuoteDetailDto, QuoteLineInput } from '@lse/shared';
+import type { CustomerDto, JobDetailDto, QuoteDetailDto, QuoteLineInput } from '@lse/shared';
 
 /** The editable fields of a record, in the same shape the PATCH endpoints accept. */
 export type Fields = Record<string, unknown>;
-export type Entity = 'job' | 'quote';
+export type Entity = 'job' | 'quote' | 'customer';
 
 export const quoteLinesToInput = (q: QuoteDetailDto): QuoteLineInput[] =>
   q.current.lines.map((l) => ({
@@ -19,6 +19,17 @@ export const quoteLinesToInput = (q: QuoteDetailDto): QuoteLineInput[] =>
 
 /** Reads the editable fields from a server record so offline edits can be compared with it. */
 export function editableFields(entity: Entity, record: unknown): Fields {
+  if (entity === 'customer') {
+    const c = record as CustomerDto;
+    return {
+      name: c.name,
+      phone: c.phone,
+      email: c.email,
+      billingAddress: c.billingAddress,
+      notes: c.notes,
+      markupBp: c.markupBp,
+    };
+  }
   if (entity === 'job') {
     const j = record as JobDetailDto;
     return {

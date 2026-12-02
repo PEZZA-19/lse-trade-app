@@ -73,3 +73,33 @@ test('edit a customer, a site and a contact, then delete the contact', async ({ 
   expect(saved.sites[0]).toMatchObject({ label: 'Workshop', notes: 'Key in the shed' });
   expect(saved.contacts).toHaveLength(0);
 });
+
+test('change a customer’s details with no signal: waiting, then synced', async ({
+  page,
+  context,
+}) => {
+  const session = await (await page.request.get('/api/auth/session')).json();
+  const headers = { 'x-csrf-token': session.csrfToken as string };
+  const stamp = Date.now();
+  const cust = await (
+    await page.request.post('/api/customers', { data: { name: `Offline Edit ${stamp}` }, headers })
+  ).json();
+  await page.goto(`/customers/${cust.id}`);
+  await expect(page.getByRole('heading', { name: `Offline Edit ${stamp}` })).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Edit Customer' });
+  await sheet.getByLabel('Phone').fill('01481 832111');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/No signal: Offline Edit .* is saved on this phone/)).toBeVisible();
+  await expect(page.getByText('01481 832111')).toBeVisible();
+  await expect(page.getByText('Waiting to sync')).toBeVisible();
+  expect((await (await page.request.get(`/api/customers/${cust.id}`)).json()).phone).toBeNull();
+  await context.setOffline(false);
+  await expect
+    .poll(async () => (await (await page.request.get(`/api/customers/${cust.id}`)).json()).phone, {
+      timeout: 15_000,
+    })
+    .toBe('01481 832111');
+  await expect(page.getByText('Waiting to sync')).toHaveCount(0);
+});

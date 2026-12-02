@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sameValue } from './fields';
+import { editableFields, sameValue } from './fields';
 
 describe('sameValue', () => {
   it('treats blank, undefined and null alike', () => {
@@ -26,5 +26,28 @@ describe('sameValue', () => {
     ];
     expect(sameValue(typed, saved)).toBe(true);
     expect(sameValue(typed, [{ ...saved[0], description: 'Fit 2 sockets' }])).toBe(false);
+  });
+});
+
+describe('editableFields: customer', () => {
+  it('reads the details that can be changed offline', () => {
+    const c = {
+      id: 'c1',
+      name: 'Ann',
+      phone: null,
+      email: 'a@b.c',
+      billingAddress: 'Sark',
+      notes: null,
+      markupBp: 12500,
+      version: 3,
+    };
+    expect(editableFields('customer', c)).toEqual({
+      name: 'Ann',
+      phone: null,
+      email: 'a@b.c',
+      billingAddress: 'Sark',
+      notes: null,
+      markupBp: 12500,
+    });
   });
 });

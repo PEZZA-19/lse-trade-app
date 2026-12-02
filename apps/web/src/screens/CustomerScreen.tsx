@@ -8,6 +8,8 @@ import {
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useCustomer, useMe } from '../api/hooks';
+import { usePendingEdits } from '../offline';
+import { SYNC_STATE_LABEL } from '../offline/overlay';
 import { IconCustomers, IconMail, IconPhone, IconPlusCircle } from '../components/icons';
 import {
   Button,
@@ -32,6 +34,7 @@ import { EditContactSheet, EditCustomerSheet, EditSiteSheet } from './sheets/Cus
 export function CustomerScreen() {
   const { id = '' } = useParams();
   const customer = useCustomer(id);
+  const pending = usePendingEdits('customer').get(id);
   const [sheet, setSheet] = useState<'quote' | 'job' | 'site' | 'contact' | 'edit' | null>(null);
   const [editSite, setEditSite] = useState<SiteDto | null>(null);
   const [editContact, setEditContact] = useState<ContactDto | null>(null);
@@ -57,13 +60,23 @@ export function CustomerScreen() {
         />
       </Page>
     );
-  const c = customer.data;
+  // Details changed with no signal show over the saved copy until they sync (also after a reload).
+  const c = pending
+    ? ({ ...customer.data, ...pending.changes } as typeof customer.data)
+    : customer.data;
   const siteName = (siteId: string | null) =>
     c.sites.find((s) => s.id === siteId)?.label ?? c.sites.find((s) => s.id === siteId)?.address;
 
   return (
     <Page
       title={c.name}
+      subtitle={
+        pending ? (
+          <span className="save-status save-status--pending">
+            {SYNC_STATE_LABEL[pending.state]}
+          </span>
+        ) : undefined
+      }
       back={{ label: 'Customers', to: '/customers' }}
       actions={
         canEdit ? (

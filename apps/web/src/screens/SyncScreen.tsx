@@ -14,12 +14,18 @@ const FIELD_LABEL: Record<string, string> = {
   siteId: 'Site',
   placeOfWork: 'Place of work',
   validDays: 'Valid for',
+  name: 'Name',
+  phone: 'Phone',
+  email: 'Email',
+  billingAddress: 'Billing address',
+  markupBp: 'Markup',
 };
 
 const show = (field: string, v: unknown, stageName: (id: string) => string | undefined) => {
   if (field === 'stageId' && typeof v === 'string') return stageName(v) ?? 'A removed stage';
   if (field === 'lines' && Array.isArray(v)) return `${v.length} line${v.length === 1 ? '' : 's'}`;
   if (v == null || v === '') return '—';
+  if (field === 'markupBp' && typeof v === 'number') return `${(v - 10000) / 100}%`;
   return String(v);
 };
 

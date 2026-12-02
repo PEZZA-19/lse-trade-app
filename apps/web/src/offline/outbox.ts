@@ -25,7 +25,7 @@ import { editableFields, sameValue, type Entity, type Fields } from './fields';
 
 export type OpStatus = 'pending' | 'conflict' | 'failed';
 /** Edits are only ever jobs and quotes; actions can also create a customer (or a new job or quote). */
-export type OpEntity = Entity | 'customer';
+export type OpEntity = Entity;
 
 export interface OutboxOp {
   /** Also used as the Idempotency-Key. */
@@ -362,7 +362,7 @@ export class Outbox {
       if (err.status === 409 && err.code === 'version_conflict' && op.kind !== 'action') {
         const details = err.details as { current: unknown; currentVersion: number };
         const server = editableFields(
-          op.entity as Entity, // edits are only jobs and quotes
+          op.entity, // edits: jobs, quotes and customer details
           details.current,
         );
         const changed = Object.keys(op.changes);
