@@ -14,9 +14,9 @@ import {
   useInvoiceDecision,
   useUpdateInvoice,
 } from '../../api/billing';
-import { useAccess, useSession } from '../../api/hooks';
+import { useAccess, useCustomer, useJob, useSession } from '../../api/hooks';
 import { canSee as canSeeArea } from '@lse/shared';
-import { IconDoc, IconPlusCircle, IconQuotes } from '../../components/icons';
+import { IconDoc, IconPhone, IconPlusCircle, IconQuotes } from '../../components/icons';
 import { DocumentSheet } from '../documents/DocumentSheet';
 import { useToast } from '../../components/Toast';
 import {
@@ -84,6 +84,13 @@ function InvoiceView({ inv }: { inv: InvoiceDetailDto }) {
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const st = INVOICE_STATUS[inv.displayStatus];
   const draft = inv.status === 'draft';
+  // Chasing payment: who to ring, the bill payer first (same rule as who the invoice goes to).
+  const chasing = (inv.status === 'sent' || inv.status === 'part_paid') && inv.balancePence > 0;
+  const job = useJob(inv.jobId, chasing);
+  const customer = useCustomer(chasing ? (job.data?.customerId ?? '') : '').data;
+  const payer = customer?.contacts.find((p) => p.role === 'bill_payer' && p.phone);
+  const callName = payer?.name ?? customer?.name ?? inv.customerName;
+  const callPhone = chasing ? (payer?.phone ?? customer?.phone ?? null) : null;
   /** A job that came to less than £0: a customer credit, used on their next invoice. */
   const isCredit = inv.status === 'credit' || (draft && inv.totalPence < 0);
   const docName = isCredit
@@ -293,6 +300,19 @@ function InvoiceView({ inv }: { inv: InvoiceDetailDto }) {
               </span>
             </div>
           </li>
+          {callPhone && (
+            <li>
+              <a className="row row__link" href={`tel:${callPhone}`}>
+                <IconPhone width={22} height={22} color="var(--green)" aria-hidden />
+                <span className="row__main">
+                  <span className="row__title">Call {callName}</span>
+                  <span className="row__sub">
+                    {dueLabel(inv)} · {callPhone}
+                  </span>
+                </span>
+              </a>
+            </li>
+          )}
         </List>
       </Section>
 

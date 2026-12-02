@@ -246,8 +246,12 @@ export const useJobs = (filter: string, q?: string) =>
     placeholderData: keepPreviousData,
   });
 
-export const useJob = (id: string) =>
-  useQuery({ queryKey: keys.job(id), queryFn: () => api<JobDetailDto>('GET', `/jobs/${id}`) });
+export const useJob = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: keys.job(id),
+    queryFn: () => api<JobDetailDto>('GET', `/jobs/${id}`),
+    enabled: enabled && !!id,
+  });
 
 /* -------------------------------- mutations -------------------------------- */
 
