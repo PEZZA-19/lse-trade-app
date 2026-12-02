@@ -51,6 +51,10 @@ test('customer signs off a job on the screen; saved with its photos', async ({ p
     [100, 80],
     [180, 60],
   ]);
+  // Off unless ticked: here the job is finished, so it moves to To Invoice.
+  const finish = sheet.getByRole('switch', { name: 'Move the job to To Invoice' });
+  await expect(finish).not.toBeChecked();
+  await finish.check();
   await save.click();
 
   await expect(page.getByText('Sign-off saved with the job’s photos')).toBeVisible();
@@ -59,4 +63,9 @@ test('customer signs off a job on the screen; saved with its photos', async ({ p
       .getByRole('list', { name: 'Job photos' })
       .getByRole('button', { name: /^Signed off by Sam Sample, / }),
   ).toBeVisible();
+  await expect
+    .poll(
+      async () => (await (await page.request.get(`/api/jobs/${job.id}`)).json()).stage.systemKey,
+    )
+    .toBe('to_invoice');
 });

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import type { SystemStageKey } from '@lse/shared';
+import { useJobStages, useMe } from '../../api/hooks';
 import { useAddPhoto } from '../../api/jobDetail';
+import { useChangeStage } from '../../components/Stage';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, List, Section, TextField } from '../../components/ui';
@@ -10,8 +13,11 @@ const HEIGHT = 180;
  * The customer signs on the screen to say the work is done. Saved with the job's photos (so it
  * works with no signal, like a photo) as a picture captioned "Signed off by …".
  */
+/** Work stages a sign-off can finish: the job then moves to To Invoice if asked. */
+const WORKING: (SystemStageKey | null)[] = ['unassigned', 'assigned', 'scheduled', 'in_progress'];
+
 export function SignatureSheet(props: {
-  job: { id: string; number: string };
+  job: { id: string; number: string; stage?: { systemKey: SystemStageKey | null } };
   onClose: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -20,6 +26,16 @@ export function SignatureSheet(props: {
   const [name, setName] = useState('');
   const add = useAddPhoto();
   const toast = useToast();
+  // Off unless ticked each time (Q54): signing doesn't move the job by itself.
+  const [finish, setFinish] = useState(false);
+  const role = useMe().data?.role;
+  const toInvoice = useJobStages().data?.find((s) => s.systemKey === 'to_invoice');
+  const { change } = useChangeStage();
+  const canFinish =
+    !!toInvoice &&
+    (role === 'owner' || role === 'staff') &&
+    !!props.job.stage &&
+    WORKING.includes(props.job.stage.systemKey);
 
   // Size the drawing surface to the sheet, sharp on high-density screens.
   useEffect(() => {
@@ -56,6 +72,7 @@ export function SignatureSheet(props: {
       },
       {
         onSuccess: (r) => {
+          if (finish && canFinish && toInvoice) change(props.job, toInvoice);
           toast.show(
             r.queued
               ? `No signal: the sign-off for job ${props.job.number} is saved on this phone and will upload when you’re back online.`
@@ -153,6 +170,26 @@ export function SignatureSheet(props: {
           />
         </List>
       </Section>
+      {canFinish && (
+        <Section footer="Only if the work is done: the office then sees it under Ready to invoice.">
+          <List>
+            <li>
+              <label className="row">
+                <span className="row__main">
+                  <span className="row__title">Move the job to To Invoice</span>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="switch"
+                  checked={finish}
+                  onChange={(e) => setFinish(e.target.checked)}
+                />
+              </label>
+            </li>
+          </List>
+        </Section>
+      )}
       {add.error && (
         <p className="field-error" role="alert">
           {add.error.message}

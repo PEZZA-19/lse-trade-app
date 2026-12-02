@@ -1,3 +1,4 @@
+import type { SystemStageKey } from '@lse/shared';
 import type { JobPhotoDto } from '@lse/shared';
 import { useRef, useState } from 'react';
 import { useMe } from '../../api/hooks';
@@ -17,7 +18,11 @@ type Picked = { dataUrl: string; width: number; height: number };
  * Before/after and "what's behind the wall" photos. Resized on the phone before upload. With no
  * signal the photo waits on the phone (shown with a Waiting badge) and uploads when it's back.
  */
-export function PhotosSection({ job }: { job: { id: string; number: string } }) {
+export function PhotosSection({
+  job,
+}: {
+  job: { id: string; number: string; stage?: { systemKey: SystemStageKey | null } };
+}) {
   const jobId = job.id;
   const me = useMe();
   const waiting = usePendingAdds(`/jobs/${jobId}/photos`);
