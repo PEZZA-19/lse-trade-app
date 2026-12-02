@@ -109,6 +109,8 @@ export interface QuoteSummaryDto {
   title: string;
   currentRevision: number;
   totalPence: number;
+  /** When the current revision went to the customer (null while it hasn't). */
+  sentAt: string | null;
   convertedJobId: string | null;
   convertedJobNumber: string | null;
   createdAt: string;

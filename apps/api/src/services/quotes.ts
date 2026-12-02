@@ -42,6 +42,7 @@ interface QuoteRow {
   convertedJobNumber: string | null;
   title: string;
   totalPence: number;
+  sentAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   version: number;
@@ -84,6 +85,7 @@ const toSummary = (r: QuoteRow): QuoteSummaryDto => ({
   title: r.title,
   currentRevision: r.currentRevision,
   totalPence: r.totalPence,
+  sentAt: iso(r.sentAt),
   convertedJobId: r.convertedJobId,
   convertedJobNumber: r.convertedJobNumber,
   createdAt: isoNN(r.createdAt),
@@ -94,7 +96,7 @@ const toSummary = (r: QuoteRow): QuoteSummaryDto => ({
 const SUMMARY_SELECT = `
   SELECT q.id, q.number, q.status, q.customer_id, c.name AS customer_name, q.site_id, q.current_revision,
          q.accepted_revision, q.converted_job_id, j.number AS converted_job_number,
-         r.title, r.total_pence, q.created_at, q.updated_at, q.version
+         r.title, r.total_pence, r.sent_at, q.created_at, q.updated_at, q.version
     FROM quotes q
     JOIN customers c ON c.id = q.customer_id
     JOIN quote_revisions r ON r.quote_id = q.id AND r.revision = q.current_revision

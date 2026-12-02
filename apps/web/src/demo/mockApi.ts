@@ -283,6 +283,7 @@ function quoteSummary(q: Quote): QuoteSummaryDto {
     title: r.title,
     currentRevision: q.currentRevision,
     totalPence: revTotals(r).totalPence,
+    sentAt: r.sentAt,
     convertedJobId: q.convertedJobId,
     convertedJobNumber: job?.number ?? null,
     createdAt: q.createdAt,

@@ -219,6 +219,7 @@ function quote(): QuoteDetailDto {
     title: 'Kitchen sockets',
     currentRevision: 2,
     totalPence: 0,
+    sentAt: null,
     convertedJobId: null,
     convertedJobNumber: null,
     createdAt: '',

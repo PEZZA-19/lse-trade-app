@@ -2,7 +2,16 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { canSee, formatPence } from '@lse/shared';
 import { useInvoices } from '../api/billing';
-import { useAccess, useAppointments, useJobs, useMe, useRunningTimer } from '../api/hooks';
+import {
+  useAccess,
+  useAppointments,
+  useJobs,
+  useMe,
+  usePricesVisible,
+  useQuotes,
+  useRunningTimer,
+} from '../api/hooks';
+import { quotesToChase } from '../lib/chase';
 import { useEnquiryCounts, useProposalCounts } from '../api/inbox';
 import { IconCalendar, IconCustomers, IconJobs, IconQuotes } from '../components/icons';
 import { StagePill } from '../components/Stage';
@@ -36,6 +45,9 @@ export function HomeScreen() {
   const overdue = useInvoices('overdue', canSee(access, 'financials')).data ?? [];
   const overduePence = overdue.reduce((t, i) => t + Math.max(0, i.balancePence), 0);
   const jobs = useJobs('active');
+  const prices = usePricesVisible();
+  const sentQuotes = useQuotes('sent', undefined, quotesOk).data?.items ?? [];
+  const toChase = quotesOk ? quotesToChase(sentQuotes, today) : [];
   const me = useMe();
   const [sheet, setSheet] = useState<'job' | 'quote' | 'customer' | null>(null);
   const [booking, setBooking] = useState<AppointmentSheetState | null>(null);
@@ -189,6 +201,27 @@ export function HomeScreen() {
                       title={`${j.number} · ${j.title}`}
                       sub={[j.customerName, j.siteAddress].filter(Boolean).join(' · ')}
                       meta={<StagePill stage={j.stage} />}
+                    />
+                  </li>
+                ))}
+              </List>
+            </Section>
+          )}
+
+          {toChase.length > 0 && (
+            <Section
+              header="Quotes to chase"
+              aside={toChase.length > 3 ? <Link to="/quotes">All quotes</Link> : undefined}
+              footer="Sent a week or more ago with no answer yet. A quick call often settles it."
+            >
+              <List label="Quotes to chase">
+                {toChase.slice(0, 3).map((x) => (
+                  <li key={x.id}>
+                    <LinkRow
+                      to={`/quotes/${x.id}`}
+                      title={`${x.displayNumber} · ${x.title}`}
+                      sub={`${x.customerName} · sent ${x.daysWaiting} days ago`}
+                      meta={prices ? formatPence(x.totalPence) : undefined}
                     />
                   </li>
                 ))}
