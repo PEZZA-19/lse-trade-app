@@ -1,4 +1,5 @@
 import {
+  canSee,
   CONTACT_ROLE_LABELS,
   formatMarkup,
   formatPence,
@@ -11,7 +12,8 @@ import { useParams } from 'react-router';
 import { api } from '../api/client';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
-import { useCustomer, useMe } from '../api/hooks';
+import { useAccess, useCustomer, useMe } from '../api/hooks';
+import { useInvoices } from '../api/billing';
 import { usePendingEdits, useSync } from '../offline';
 import { overlayParts, SYNC_STATE_LABEL, type SyncState } from '../offline/overlay';
 import { PendingRow } from './job/PendingRow';
@@ -29,7 +31,7 @@ import {
   Section,
   StaticRow,
 } from '../components/ui';
-import { QUOTE_STATUS } from '../lib/status';
+import { dueLabel, INVOICE_STATUS, QUOTE_STATUS } from '../lib/status';
 import { StagePill } from '../components/Stage';
 import { NewJobSheet } from './sheets/NewJobSheet';
 import { NewQuoteSheet } from './sheets/NewQuoteSheet';
@@ -50,6 +52,9 @@ export function CustomerScreen() {
   // Long-standing customers: the newest few, with the rest a tap away.
   const [allQuotes, setAllQuotes] = useState(false);
   const [allJobs, setAllJobs] = useState(false);
+  // What they owe: unpaid invoices on their jobs (Accounts only; the list is shared with More).
+  const money = canSee(useAccess(), 'financials');
+  const unpaid = useInvoices('outstanding', money).data ?? [];
   const qc = useQueryClient();
   const toast = useToast();
   const archive = useMutation({
@@ -169,6 +174,47 @@ export function CustomerScreen() {
           )}
         </List>
       </Section>
+
+      {(() => {
+        const theirs = new Set(c.jobs.map((j) => j.id));
+        const owed = unpaid.filter((i) => theirs.has(i.jobId) && i.balancePence > 0);
+        if (!money || owed.length === 0) return null;
+        const total = owed.reduce((t, i) => t + i.balancePence, 0);
+        const overdue = owed
+          .filter((i) => i.displayStatus === 'overdue')
+          .reduce((t, i) => t + i.balancePence, 0);
+        return (
+          <Section
+            header="Unpaid invoices"
+            aside={<span className="num">{formatPence(total)}</span>}
+            footer={
+              overdue > 0
+                ? `${formatPence(total)} owed, ${formatPence(overdue)} of it overdue.`
+                : `${formatPence(total)} owed, none overdue.`
+            }
+          >
+            <List label="Unpaid invoices">
+              {owed.slice(0, 5).map((i) => {
+                const st = INVOICE_STATUS[i.displayStatus];
+                return (
+                  <li key={i.id}>
+                    <LinkRow
+                      to={`/invoices/${i.id}`}
+                      title={`Invoice ${i.number ?? ''} · ${i.jobTitle}`}
+                      sub={
+                        <>
+                          <Pill tone={st.tone}>{st.label}</Pill> {dueLabel(i)}
+                        </>
+                      }
+                      meta={<span className="num">{formatPence(i.balancePence)}</span>}
+                    />
+                  </li>
+                );
+              })}
+            </List>
+          </Section>
+        );
+      })()}
 
       {(c.credits ?? []).length > 0 && (
         <Section
