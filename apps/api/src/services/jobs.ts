@@ -17,7 +17,7 @@ import type { Tx } from '../db/client';
 import { availableCredits } from './invoices';
 import { accessOf } from './access';
 import { assertVersion, conflict, invalid, notFound } from '../lib/errors';
-import { isoNN, type Auth } from '../lib/types';
+import { iso, isoNN, type Auth } from '../lib/types';
 import { audit } from './audit';
 import { assertSiteOfCustomer, toSite } from './customers';
 import { assertMember } from './schedule';
@@ -39,6 +39,7 @@ interface JobRow {
   sourceQuoteId: string | null;
   sourceQuoteNumber: string | null;
   quotedTotalPence: number;
+  nextAppointmentAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   version: number;
@@ -50,6 +51,8 @@ const SUMMARY_SELECT = `
          j.title, j.source_quote_id, q.number AS source_quote_number,
          coalesce((SELECT sum(total_pence) FROM job_lines jl WHERE jl.job_id = j.id AND jl.source = 'quote'), 0)::bigint
            AS quoted_total_pence,
+         (SELECT min(a.starts_at) FROM appointments a WHERE a.job_id = j.id AND a.ends_at > now())
+           AS next_appointment_at,
          j.created_at, j.updated_at, j.version
     FROM jobs j
     JOIN job_stages st ON st.id = j.stage_id
@@ -75,6 +78,7 @@ const toSummary = (r: JobRow): JobSummaryDto => ({
   sourceQuoteId: r.sourceQuoteId,
   sourceQuoteNumber: r.sourceQuoteNumber,
   quotedTotalPence: r.quotedTotalPence,
+  nextAppointmentAt: iso(r.nextAppointmentAt),
   createdAt: isoNN(r.createdAt),
   updatedAt: isoNN(r.updatedAt),
   version: r.version,

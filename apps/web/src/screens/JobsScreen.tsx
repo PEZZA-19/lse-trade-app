@@ -28,6 +28,7 @@ import {
   Segmented,
 } from '../components/ui';
 import { useDebounced } from '../lib/useDebounced';
+import { formatWhen } from '../lib/dates';
 import { NewJobSheet } from './sheets/NewJobSheet';
 
 export function JobsScreen() {
@@ -184,6 +185,7 @@ export function JobsScreen() {
                     title={j.title}
                     sub={[
                       j.customerName,
+                      j.nextAppointmentAt && `Booked ${formatWhen(j.nextAppointmentAt)}`,
                       j.siteAddress,
                       j.syncState && SYNC_STATE_LABEL[j.syncState],
                     ]

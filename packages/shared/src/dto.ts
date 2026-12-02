@@ -147,6 +147,8 @@ export interface JobSummaryDto {
   sourceQuoteId: string | null;
   sourceQuoteNumber: string | null;
   quotedTotalPence: number;
+  /** Start of the job's next appointment still to come (or under way), if any. */
+  nextAppointmentAt: string | null;
   createdAt: string;
   updatedAt: string;
   /** Row version for conflict detection: send it back as If-Match when editing. */

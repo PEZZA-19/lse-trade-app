@@ -51,7 +51,8 @@ test('search with no signal finds what is already on the phone', async ({ page, 
       history.pushState({}, '', p);
       dispatchEvent(new PopStateEvent('popstate'));
     }, path);
-  await page.goto('/jobs');
+  // (Searched, so it's on the first page however many test jobs there are.)
+  await page.goto('/jobs?q=Barn%20rewire');
   await expect(page.getByText('Barn rewire and LED lighting').first()).toBeVisible();
   await go('/customers');
   await expect(page.getByText('Demo Farm Ltd').first()).toBeVisible();

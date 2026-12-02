@@ -366,3 +366,31 @@ describe('Team Time', () => {
     expect((await c.req('GET', `/api/my-time?${range}&userId=nope`)).status).toBe(404);
   });
 });
+
+describe('job lists: next appointment', () => {
+  it('carries the start of the next appointment still to come', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const job = (await c.req('POST', '/api/jobs', { customerId: cust.id, title: 'Next' })).body;
+    const day = (d: number, h: number) =>
+      new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 11) +
+      `${String(h).padStart(2, '0')}:00:00.000Z`;
+    await c.req('POST', `/api/jobs/${job.id}/appointments`, {
+      startsAt: day(-3, 9),
+      endsAt: day(-3, 10),
+    });
+    await c.req('POST', `/api/jobs/${job.id}/appointments`, {
+      startsAt: day(5, 9),
+      endsAt: day(5, 10),
+    });
+    await c.req('POST', `/api/jobs/${job.id}/appointments`, {
+      startsAt: day(2, 14),
+      endsAt: day(2, 15),
+    });
+    const r = await c.req('GET', `/api/jobs?q=Next&limit=200`);
+    const row = r.body.items.find((j: { id: string }) => j.id === job.id);
+    expect(row.nextAppointmentAt).toBe(day(2, 14));
+    const none = (await c.req('POST', '/api/jobs', { customerId: cust.id, title: 'None' })).body;
+    expect(none.nextAppointmentAt).toBeNull();
+  });
+});

@@ -40,3 +40,13 @@ describe('calendar maths', () => {
     expect(formatElapsed(-5)).toBe('0:00:00');
   });
 });
+
+describe('formatWhen', () => {
+  const now = new Date(2026, 11, 2, 16, 0);
+  it('says Today, Tomorrow, or the day', async () => {
+    const { formatWhen } = await import('./dates');
+    expect(formatWhen(new Date(2026, 11, 2, 9, 0), now)).toBe('Today 09:00');
+    expect(formatWhen(new Date(2026, 11, 3, 14, 30), now)).toBe('Tomorrow 14:30');
+    expect(formatWhen(new Date(2026, 11, 10, 8, 0), now)).toBe('Thu 10 Dec 08:00');
+  });
+});

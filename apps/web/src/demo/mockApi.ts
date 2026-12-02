@@ -442,6 +442,11 @@ function jobSummary(j: Job): JobSummaryDto {
     quotedTotalPence: j.lines
       .filter((l) => l.source === 'quote')
       .reduce((s, l) => s + l.totalPence, 0),
+    nextAppointmentAt:
+      db!.appointments
+        .filter((a) => a.jobId === j.id && a.endsAt > now())
+        .map((a) => a.startsAt)
+        .sort()[0] ?? null,
     createdAt: j.createdAt,
     updatedAt: j.updatedAt,
     version: j.version ?? 1,

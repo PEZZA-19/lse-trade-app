@@ -55,3 +55,14 @@ export function formatElapsed(ms: number) {
   const m = Math.floor((s % 3600) / 60);
   return `${h}:${pad(m)}:${pad(s % 60)}`;
 }
+
+/** "Today 09:00", "Tomorrow 14:30" or "Thu 3 Dec 09:00" (for when a job is next booked). */
+export function formatWhen(at: string | Date, now = new Date()): string {
+  const d = new Date(at);
+  const day = sameDay(d, now)
+    ? 'Today'
+    : sameDay(d, addDays(startOfDay(now), 1))
+      ? 'Tomorrow'
+      : formatDayShort(d);
+  return `${day} ${formatTime(d)}`;
+}
