@@ -59,6 +59,14 @@ test('a job checklist: paste a list, tick items (with no signal too), reword and
     .toBe(2);
   await expect(fit).not.toContainText('Waiting');
 
+  // Put the last item first-but-one.
+  await list.getByRole('button', { name: 'Edit task: Test and certify' }).click();
+  await page
+    .getByRole('dialog', { name: 'Edit Checklist Item' })
+    .getByRole('button', { name: 'Move Up' })
+    .click();
+  await expect(list.getByRole('checkbox').nth(1)).toContainText('Test and certify');
+
   // Reword, then remove.
   await list.getByRole('button', { name: 'Edit task: Test and certify' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit Checklist Item' });

@@ -5,6 +5,7 @@ import {
   useChecklistTemplates,
   useAddTasks,
   useDeleteTask,
+  useMoveTask,
   useTasks,
   useTickTask,
   useUpdateTask,
@@ -148,7 +149,15 @@ export function TasksSection({ job }: { job: Job }) {
         )}
       </List>
       {adding && <AddTasksSheet job={job} onClose={() => setAdding(false)} />}
-      {editing && <EditTaskSheet jobId={job.id} task={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <EditTaskSheet
+          jobId={job.id}
+          task={editing}
+          first={list[0]?.id === editing.id}
+          last={list.at(-1)?.id === editing.id}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </Section>
   );
 }
@@ -240,12 +249,17 @@ function AddTasksSheet({ job, onClose }: { job: Job; onClose: () => void }) {
 function EditTaskSheet({
   jobId,
   task,
+  first,
+  last,
   onClose,
 }: {
   jobId: string;
   task: JobTaskDto;
+  first: boolean;
+  last: boolean;
   onClose: () => void;
 }) {
+  const move = useMoveTask(jobId);
   const [text, setText] = useState(task.text);
   const update = useUpdateTask(jobId);
   const remove = useDeleteTask(jobId);
@@ -258,7 +272,9 @@ function EditTaskSheet({
       { onSuccess: () => (toast.show('Checklist item saved'), onClose()) },
     );
   };
-  const error = update.error ?? remove.error;
+  const error = update.error ?? remove.error ?? move.error;
+  const shift = (dir: 'up' | 'down') =>
+    move.mutate({ id: task.id, move: dir }, { onSuccess: () => onClose() });
   return (
     <Sheet
       open
@@ -294,6 +310,28 @@ function EditTaskSheet({
         <p className="field-error" role="alert">
           {error.message}
         </p>
+      )}
+      {!(first && last) && (
+        <Section>
+          <List label="Order">
+            {!first && (
+              <li>
+                <ButtonRow
+                  title={<span className="row-action">Move Up</span>}
+                  onClick={() => !move.isPending && shift('up')}
+                />
+              </li>
+            )}
+            {!last && (
+              <li>
+                <ButtonRow
+                  title={<span className="row-action">Move Down</span>}
+                  onClick={() => !move.isPending && shift('down')}
+                />
+              </li>
+            )}
+          </List>
+        </Section>
       )}
       <div className="button-stack">
         <Button

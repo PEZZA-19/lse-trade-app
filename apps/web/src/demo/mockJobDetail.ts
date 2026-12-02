@@ -365,6 +365,13 @@ export function jobDetailRoute(
     else {
       const p = c.parse(jobTaskUpdate, body);
       if (p.text !== undefined) t.text = p.text;
+      if (p.move) {
+        const mine = tasks
+          .filter((x) => x.jobId === t.jobId)
+          .sort((a, b) => a.position - b.position);
+        const other = mine[mine.indexOf(t) + (p.move === 'up' ? -1 : 1)];
+        if (other) [t.position, other.position] = [other.position, t.position];
+      }
       if (p.done !== undefined && p.done !== !!t.doneAt) {
         t.doneAt = p.done ? c.now() : null;
         t.doneBy = p.done ? c.userId : null;

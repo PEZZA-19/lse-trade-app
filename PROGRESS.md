@@ -1331,6 +1331,8 @@ per-customer chase interval (Q53); more code splitting.
 - **Reminder when invoicing with open items**: moving a job to To Invoice while checklist items
   are unticked still moves it, and says "N checklist items not ticked yet on job …" (a
   reminder, not a block: Q61).
+- **Reorder checklist items**: Move Up / Move Down in an item's Edit sheet
+  (`PATCH /api/tasks/:id {move}`).
 
 Defaults chosen this session (reversible; Joe to confirm):
 
@@ -1353,4 +1355,5 @@ All work committed, not pushed (Joe approves each upload). Private demo rebuilt 
 (3 skipped) with 1 failure that passed on rerun (desktop, offline contact edit: a phone number
 briefly showed in a contact's name; a timing flake to watch, the screen wasn't changed this
 session), PWA offline 3; typecheck and lint clean.
-Next ideas: reorder checklist items; per-customer quote chase interval (Q53).
+Next ideas: per-customer quote chase interval (Q53); drag to reorder (Move Up / Move Down for
+now).

@@ -157,6 +157,14 @@ export function useUpdateTask(jobId: string) {
     onSuccess: (t) => qc.setQueryData(['job-tasks', jobId], t),
   });
 }
+export function useMoveTask(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; move: 'up' | 'down' }) =>
+      api<JobTaskDto[]>('PATCH', `/tasks/${v.id}`, { move: v.move }),
+    onSuccess: (t) => qc.setQueryData(['job-tasks', jobId], t),
+  });
+}
 export function useDeleteTask(jobId: string) {
   const qc = useQueryClient();
   return useMutation({

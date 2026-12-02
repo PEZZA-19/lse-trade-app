@@ -91,8 +91,13 @@ export const jobTaskUpdate = z
   .object({
     done: z.boolean().optional(),
     text: z.string().trim().min(1, 'Write something').max(300).optional(),
+    /** Swap places with the item above or below. */
+    move: z.enum(['up', 'down']).optional(),
   })
-  .refine((v) => v.done !== undefined || v.text !== undefined, 'Nothing to change');
+  .refine(
+    (v) => v.done !== undefined || v.text !== undefined || v.move !== undefined,
+    'Nothing to change',
+  );
 
 /** A saved checklist the business uses often, added to a job in one tap. */
 export const checklistTemplate = z.object({

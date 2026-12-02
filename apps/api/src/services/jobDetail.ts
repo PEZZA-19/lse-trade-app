@@ -466,8 +466,8 @@ export async function updateTask(
 ) {
   assertCanRecord(auth);
   const [t] = await tx<
-    { jobId: string; createdBy: string; body: string; doneAt: Date | null }[]
-  >`SELECT job_id, created_by, body, done_at FROM job_tasks WHERE id = ${id} FOR UPDATE`;
+    { jobId: string; createdBy: string; body: string; doneAt: Date | null; position: number }[]
+  >`SELECT job_id, created_by, body, done_at, position FROM job_tasks WHERE id = ${id} FOR UPDATE`;
   if (!t) throw notFound('Task');
   await assertJobVisible(tx, t.jobId);
   if (input.text !== undefined && input.text !== t.body) {
@@ -480,6 +480,19 @@ export async function updateTask(
       await tx`UPDATE job_tasks SET done_at = now(), done_by = ${auth.userId} WHERE id = ${id}`;
     else await tx`UPDATE job_tasks SET done_at = NULL, done_by = NULL WHERE id = ${id}`;
     await audit(tx, auth, input.done ? 'task_done' : 'task_undone', 'job', t.jobId, { taskId: id });
+  }
+  if (input.move) {
+    // Anyone working on the job can put the list in the order the work is done.
+    await lockJob(tx, t.jobId);
+    const [other] = await tx<{ id: string; position: number }[]>`
+      SELECT id, position FROM job_tasks
+       WHERE job_id = ${t.jobId}
+         AND ${input.move === 'up' ? tx`position < ${t.position}` : tx`position > ${t.position}`}
+       ORDER BY position ${input.move === 'up' ? tx`DESC` : tx`ASC`} LIMIT 1`;
+    if (other) {
+      await tx`UPDATE job_tasks SET position = ${other.position} WHERE id = ${id}`;
+      await tx`UPDATE job_tasks SET position = ${t.position} WHERE id = ${other.id}`;
+    }
   }
   return listTasks(tx, t.jobId);
 }

@@ -44,6 +44,15 @@ describe('job checklist', () => {
     const unticked = await c.req('PATCH', `/api/tasks/${first.id}`, { done: false });
     expect(unticked.body[0]).toMatchObject({ doneAt: null, doneByName: null });
 
+    const moved = await c.req('PATCH', `/api/tasks/${add.body[2].id}`, { move: 'up' });
+    expect(moved.body.map((t: { text: string }) => t.text)).toEqual([
+      'Isolate supply',
+      'Test and certify',
+      'Swap the board',
+    ]);
+    // The top item can't go higher: nothing changes.
+    const top = await c.req('PATCH', `/api/tasks/${add.body[0].id}`, { move: 'up' });
+    expect(top.body[0].text).toBe('Isolate supply');
     const more = await c.req('POST', `/api/jobs/${job.id}/tasks`, { text: 'Label circuits' });
     expect(more.body.at(-1)).toMatchObject({ text: 'Label circuits', position: 3 });
     expect((await c.req('POST', `/api/jobs/${job.id}/tasks`, { text: '  \n ' })).status).toBe(422);
