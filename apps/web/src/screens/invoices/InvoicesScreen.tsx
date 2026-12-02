@@ -33,7 +33,11 @@ const EMPTY: Record<InvoiceFilter, string> = {
 
 /** Under More: every invoice, with the overdue list one tap away. */
 export function InvoicesScreen() {
-  const [filter, setFilter] = useState<InvoiceFilter>('outstanding');
+  // Opened from Today's "Overdue" tile with ?filter=overdue.
+  const [filter, setFilter] = useState<InvoiceFilter>(() => {
+    const f = new URLSearchParams(location.search).get('filter');
+    return f === 'overdue' || f === 'draft' || f === 'paid' || f === 'all' ? f : 'outstanding';
+  });
   const list = useInvoices(filter);
   const items = list.data ?? [];
   const owed = items.reduce((a, i) => a + (i.status === 'draft' ? 0 : i.balancePence), 0);

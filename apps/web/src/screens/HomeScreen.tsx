@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { canSee } from '@lse/shared';
+import { canSee, formatPence } from '@lse/shared';
+import { useInvoices } from '../api/billing';
 import { useAccess, useAppointments, useJobs, useMe, useRunningTimer } from '../api/hooks';
 import { useEnquiryCounts, useProposalCounts } from '../api/inbox';
 import { IconCalendar, IconCustomers, IconJobs, IconQuotes } from '../components/icons';
@@ -29,7 +30,11 @@ export function HomeScreen() {
   const [today] = useState(() => startOfDay(new Date()));
   const appts = useAppointments(today, addDays(today, 1));
   const timer = useRunningTimer();
-  const quotesOk = canSee(useAccess(), 'quotes');
+  const access = useAccess();
+  const quotesOk = canSee(access, 'quotes');
+  // Money owed and past its due date: owners and anyone with Financials access.
+  const overdue = useInvoices('overdue', canSee(access, 'financials')).data ?? [];
+  const overduePence = overdue.reduce((t, i) => t + Math.max(0, i.balancePence), 0);
   const jobs = useJobs('active');
   const me = useMe();
   const [sheet, setSheet] = useState<'job' | 'quote' | 'customer' | null>(null);
@@ -95,6 +100,18 @@ export function HomeScreen() {
               <strong>{todo}</strong>
               <span>{todo === 1 ? 'Enquiry to do' : 'Enquiries to do'}</span>
             </Link>
+            {overdue.length > 0 && (
+              <Link
+                to="/invoices?filter=overdue"
+                className="home-inbox__wide"
+                data-attention="true"
+              >
+                <strong>{formatPence(overduePence)}</strong>
+                <span>
+                  Overdue on {overdue.length} {overdue.length === 1 ? 'invoice' : 'invoices'}
+                </span>
+              </Link>
+            )}
           </nav>
 
           <div className="quick-actions" role="group" aria-label="Create">

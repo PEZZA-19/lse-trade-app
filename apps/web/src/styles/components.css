@@ -1929,7 +1929,7 @@ select.field__input {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin: 0 16px 16px;
+  margin: 0 0 16px;
 }
 .home-inbox a {
   display: grid;
@@ -1947,6 +1947,12 @@ select.field__input {
 .home-inbox span {
   color: var(--label-2);
   font-size: 0.875rem;
+}
+.home-inbox a.home-inbox__wide {
+  grid-column: 1 / -1;
+}
+.home-inbox a.home-inbox__wide[data-attention='true'] strong {
+  color: var(--red);
 }
 .home-inbox a[data-attention='true'] strong {
   color: var(--accent);
