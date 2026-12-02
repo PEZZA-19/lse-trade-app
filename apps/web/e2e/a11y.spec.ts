@@ -12,6 +12,7 @@ const PAGES = [
   '/invoices',
   '/my-time',
   '/team-time',
+  '/checklists',
   '/business',
   '/settings',
   '/approvals',
@@ -91,7 +92,7 @@ test('no accessibility failures in the common sheets', async ({ page }) => {
     await check(`Today › ${b}`);
   }
   await page.goto(`/jobs/${jobs.items[0].id}`);
-  for (const b of ['Customer Sign-off…', 'Repeat Job…']) {
+  for (const b of ['Customer Sign-off…', 'Repeat Job…', 'Add to Checklist…']) {
     await page.getByRole('button', { name: b }).click();
     await check(`Job › ${b}`);
   }
