@@ -17,6 +17,7 @@ import { useInvoices } from '../api/billing';
 import { usePendingEdits, useSync } from '../offline';
 import { overlayParts, SYNC_STATE_LABEL, type SyncState } from '../offline/overlay';
 import { PendingRow } from './job/PendingRow';
+import { DocumentSheet } from './documents/DocumentSheet';
 import { IconCustomers, IconMail, IconPhone, IconPlusCircle } from '../components/icons';
 import {
   Button,
@@ -45,7 +46,9 @@ export function CustomerScreen() {
   const customer = useCustomer(id);
   const pending = usePendingEdits('customer').get(id);
   const { ops } = useSync();
-  const [sheet, setSheet] = useState<'quote' | 'job' | 'site' | 'contact' | 'edit' | null>(null);
+  const [sheet, setSheet] = useState<
+    'quote' | 'job' | 'site' | 'contact' | 'edit' | 'statement' | null
+  >(null);
   const [editSite, setEditSite] = useState<SiteDto | null>(null);
   const [editContact, setEditContact] = useState<ContactDto | null>(null);
   const [archiving, setArchiving] = useState(false);
@@ -211,6 +214,14 @@ export function CustomerScreen() {
                   </li>
                 );
               })}
+              <li>
+                <ButtonRow
+                  title="Statement…"
+                  sub="Every unpaid invoice on one page, to share"
+                  onClick={() => setSheet('statement')}
+                  chevron
+                />
+              </li>
             </List>
           </Section>
         );
@@ -468,6 +479,16 @@ export function CustomerScreen() {
       )}
       <NewQuoteSheet open={sheet === 'quote'} onClose={close} customerId={c.id} />
       <NewJobSheet open={sheet === 'job'} onClose={close} customerId={c.id} />
+      {money && (
+        <DocumentSheet
+          open={sheet === 'statement'}
+          onClose={close}
+          kind="invoices/statement"
+          id={c.id}
+          title={`Statement · ${c.name}`}
+          shareBlocked={null}
+        />
+      )}
       <AddSiteSheet open={sheet === 'site'} onClose={close} customer={owner} />
       <AddContactSheet
         open={sheet === 'contact'}

@@ -134,8 +134,13 @@ const DESC_W = COL.qty - 60 - M;
 
 function tableHead(c: Ctx, s: DocSection) {
   text(c, s.qtyLabel, COL.qty, c.y, { size: 8, color: MUTED, right: true, bold: true });
-  text(c, 'Rate', COL.rate, c.y, { size: 8, color: MUTED, right: true, bold: true });
-  text(c, 'Amount', COL.amount, c.y, { size: 8, color: MUTED, right: true, bold: true });
+  text(c, s.rateLabel ?? 'Rate', COL.rate, c.y, { size: 8, color: MUTED, right: true, bold: true });
+  text(c, s.amountLabel ?? 'Amount', COL.amount, c.y, {
+    size: 8,
+    color: MUTED,
+    right: true,
+    bold: true,
+  });
   c.y -= 6;
   c.page.drawLine({
     start: { x: M, y: c.y },
@@ -257,7 +262,11 @@ function drawHeader(c: Ctx) {
     ly -= 11.5;
   }
   const X2 = M + colW + 24;
-  text(c, d.kind === 'quote' ? 'Work' : 'Job', X2, blockTop, { size: 8, bold: true, color: MUTED });
+  text(c, d.kind === 'quote' ? 'Work' : d.kind === 'statement' ? 'Account' : 'Job', X2, blockTop, {
+    size: 8,
+    bold: true,
+    color: MUTED,
+  });
   let ry2 = blockTop - 14;
   for (const line of wrapText(d.jobTitle, c.bold, 10.5, colW)) {
     text(c, line, X2, ry2, { size: 10.5, bold: true });

@@ -9,12 +9,12 @@
  */
 import type { QuoteDetailDto } from './dto';
 import type { CreditNoteDto } from './creditNotes';
-import type { InvoiceDetailDto, InvoiceLineKind } from './invoices';
+import type { InvoiceDetailDto, InvoiceLineKind, InvoiceSummaryDto } from './invoices';
 import { DEFAULT_INVOICE_TERMS, addDaysIso } from './invoices';
 import { formatPence, formatQty, type Pence } from './money';
 import type { SettingsDto } from './settings';
 
-export type DocKind = 'invoice' | 'quote' | 'credit_note';
+export type DocKind = 'invoice' | 'quote' | 'credit_note' | 'statement';
 
 export interface DocRow {
   description: string;
@@ -30,6 +30,9 @@ export interface DocSection {
   title: string;
   /** Column heading for the quantity: "Hours" for labour, else "Qty". */
   qtyLabel: string;
+  /** Column headings for the rate and amount, when not "Rate" and "Amount" (statements). */
+  rateLabel?: string;
+  amountLabel?: string;
   rows: DocRow[];
   totalPence: Pence;
   total: string;
@@ -442,5 +445,89 @@ export function creditNoteDocument(
     fileName: draft
       ? `Credit note draft (invoice ${cn.invoiceNumber}).pdf`
       : `Credit note ${number}.pdf`,
+  };
+}
+
+/** Bank references are short (18 characters), so as many invoice numbers as fit. */
+function statementReference(owed: InvoiceSummaryDto[]): string {
+  let ref = 'INV';
+  for (const i of owed) {
+    if (`${ref} ${i.number}`.length > 18) break;
+    ref = `${ref} ${i.number}`;
+  }
+  return ref;
+}
+
+/**
+ * A customer statement: every invoice they still owe money on, oldest due first, with the total
+ * owed and how much of it is overdue. It is a summary only and doesn't change any invoice.
+ */
+export function statementDocument(
+  to: { name: string; email: string | null; address: string | null },
+  invoices: InvoiceSummaryDto[],
+  s: Business,
+  today: string,
+): BusinessDocument {
+  const owed = invoices
+    .filter((i) => i.number && i.status !== 'draft' && i.status !== 'credit' && i.balancePence > 0)
+    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  const rows: DocRow[] = owed.map((i) => {
+    const late = !!i.dueDate && i.dueDate < today;
+    const paid = i.paidPence + i.creditedPence;
+    const detail = [
+      `Job ${i.jobNumber}: ${i.jobTitle}`,
+      i.issueDate ? `Dated ${formatDocDate(i.issueDate)}` : null,
+      paid > 0 ? `${formatPence(paid)} already paid` : null,
+      late ? 'Overdue' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return {
+      description: `Invoice ${i.number}`,
+      detail,
+      qty: i.dueDate ? formatDocDate(i.dueDate) : '',
+      rate: formatPence(i.totalPence),
+      amount: formatPence(i.balancePence),
+      amountPence: i.balancePence,
+    };
+  });
+  const totalPence = rows.reduce((t, r) => t + r.amountPence, 0);
+  const overduePence = owed
+    .filter((i) => i.dueDate && i.dueDate < today)
+    .reduce((t, i) => t + i.balancePence, 0);
+  const totals: DocTotal[] = [
+    { label: 'Total owed', value: formatPence(totalPence), pence: totalPence, strong: true },
+  ];
+  if (overduePence > 0)
+    totals.push({
+      label: 'Of which overdue',
+      value: formatPence(overduePence),
+      pence: overduePence,
+    });
+  const billLines = [...splitLines(to.address)];
+  if (to.email) billLines.push(to.email);
+  const date = formatDocDate(today);
+  return {
+    kind: 'statement',
+    title: 'Statement',
+    number: date,
+    draftLabel: null,
+    business: businessBlock(s),
+    billTo: { name: to.name, lines: billLines },
+    meta: [],
+    jobTitle: owed.length
+      ? `${owed.length} unpaid invoice${owed.length === 1 ? '' : 's'}`
+      : 'Nothing owed',
+    siteLines: [],
+    sections: rows.length
+      ? [{ ...section('Unpaid invoices', rows, 'Due'), rateLabel: 'Invoiced', amountLabel: 'Owed' }]
+      : [],
+    totals,
+    payment: rows.length ? paymentBlock(s, statementReference(owed)) : null,
+    notes: rows.length
+      ? 'Please quote the invoice numbers when you pay. Thank you.'
+      : 'Thank you: your account is up to date.',
+    terms: null,
+    fileName: `Statement ${to.name.replace(/[\\/:*?"<>|]/g, '')} ${today}.pdf`,
   };
 }

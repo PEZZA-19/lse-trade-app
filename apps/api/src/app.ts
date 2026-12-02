@@ -859,6 +859,15 @@ export function createApp(deps: AppDeps) {
     const id = uuidParam(c);
     return pdfResponse(c, await c.var.tx((tx) => documents.invoiceDoc(tx, id)));
   });
+  // Customer statements sit under /api/invoices so only people with Accounts access get them.
+  app.get('/api/invoices/statement/:id/document', async (c) => {
+    const id = uuidParam(c);
+    return c.json(await c.var.tx((tx) => documents.statementDoc(tx, id)));
+  });
+  app.get('/api/invoices/statement/:id/pdf', async (c) => {
+    const id = uuidParam(c);
+    return pdfResponse(c, await c.var.tx((tx) => documents.statementDoc(tx, id)));
+  });
   app.get('/api/credit-notes/:id/document', async (c) => {
     const id = uuidParam(c);
     return c.json(await c.var.tx((tx) => documents.creditNoteDoc(tx, id)));

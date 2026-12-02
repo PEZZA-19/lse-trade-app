@@ -56,7 +56,9 @@ export function DocumentView({ doc }: { doc: BusinessDocument }) {
           ))}
         </div>
         <div>
-          <div className="paper__label">{doc.kind === 'quote' ? 'Work' : 'Job'}</div>
+          <div className="paper__label">
+            {doc.kind === 'quote' ? 'Work' : doc.kind === 'statement' ? 'Account' : 'Job'}
+          </div>
           <div className="paper__strong">{doc.jobTitle}</div>
           {doc.siteLines.map((l) => (
             <div key={l}>{l}</div>
@@ -76,8 +78,8 @@ export function DocumentView({ doc }: { doc: BusinessDocument }) {
                   <span className="visually-hidden">Description</span>
                 </th>
                 <th scope="col">{s.qtyLabel}</th>
-                <th scope="col">Rate</th>
-                <th scope="col">Amount</th>
+                <th scope="col">{s.rateLabel ?? 'Rate'}</th>
+                <th scope="col">{s.amountLabel ?? 'Amount'}</th>
               </tr>
             </thead>
             <tbody>

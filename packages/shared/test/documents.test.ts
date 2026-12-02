@@ -8,8 +8,9 @@ import {
   invoiceDocument,
   quoteDocument,
   splitLines,
+  statementDocument,
 } from '../src/documents';
-import type { InvoiceDetailDto, InvoiceLineDto } from '../src/invoices';
+import type { InvoiceDetailDto, InvoiceLineDto, InvoiceSummaryDto } from '../src/invoices';
 import { pdfSafe, renderPdf } from '../src/pdf';
 
 const business = {
@@ -404,5 +405,73 @@ describe('logo on documents', () => {
       invoiceDocument(invoice(), { ...business, logoDataUrl: 'data:image/png;base64,AAAA' }),
     );
     expect((await PDFDocument.load(broken)).getPageCount()).toBe(1);
+  });
+});
+
+describe('statementDocument', () => {
+  const inv = (p: Partial<InvoiceSummaryDto>): InvoiceSummaryDto => ({
+    id: 'i',
+    number: '100-1',
+    jobId: 'j',
+    jobNumber: '100',
+    jobTitle: 'Rewire',
+    customerName: 'Example Customer',
+    status: 'sent',
+    displayStatus: 'sent',
+    source: 'job',
+    quoteMode: null,
+    issueDate: '2026-11-01',
+    dueDate: '2026-12-01',
+    totalPence: 10000,
+    paidPence: 0,
+    creditedPence: 0,
+    balancePence: 10000,
+    createdAt: '2026-11-01T00:00:00Z',
+    version: 1,
+    ...p,
+  });
+  const to = { name: 'Example Customer', email: 'c@example.com', address: '1 Example Lane' };
+
+  it('lists unpaid invoices oldest due first, with the total and the overdue part', () => {
+    const doc = statementDocument(
+      to,
+      [
+        inv({ id: 'b', number: '101-1', dueDate: '2026-12-20', balancePence: 5000 }),
+        inv({
+          id: 'a',
+          number: '100-1',
+          dueDate: '2026-11-20',
+          paidPence: 2500,
+          balancePence: 7500,
+        }),
+        inv({ id: 'd', number: null, status: 'draft', balancePence: 999 }),
+        inv({ id: 'p', number: '102-1', status: 'paid', balancePence: 0 }),
+      ],
+      business,
+      '2026-12-02',
+    );
+    expect(doc.kind).toBe('statement');
+    expect(doc.sections[0]!.rows.map((r) => r.description)).toEqual([
+      'Invoice 100-1',
+      'Invoice 101-1',
+    ]);
+    expect(doc.sections[0]!.rows[0]!.detail).toContain('£25.00 already paid');
+    expect(doc.sections[0]!.rows[0]!.detail).toContain('Overdue');
+    expect(doc.totals).toEqual([
+      { label: 'Total owed', value: '£125.00', pence: 12500, strong: true },
+      { label: 'Of which overdue', value: '£75.00', pence: 7500 },
+    ]);
+    expect(doc.payment?.sortCode).toBe('11-22-33');
+    expect(doc.payment?.reference).toBe('INV 100-1 101-1');
+    expect(doc.fileName).toBe('Statement Example Customer 2026-12-02.pdf');
+  });
+
+  it('says so when nothing is owed, and renders as a PDF', async () => {
+    const doc = statementDocument(to, [], business, '2026-12-02');
+    expect(doc.sections).toEqual([]);
+    expect(doc.jobTitle).toBe('Nothing owed');
+    expect(doc.payment).toBeNull();
+    const bytes = await renderPdf(statementDocument(to, [inv({})], business, '2026-12-02'));
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
   });
 });

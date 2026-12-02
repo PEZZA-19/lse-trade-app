@@ -156,3 +156,45 @@ describe('business logo', () => {
     expect(gone.body.logoDataUrl).toBeNull();
   });
 });
+
+describe('customer statements', () => {
+  it('lists the customer’s unpaid invoices with the total owed; staff without Accounts are refused', async () => {
+    const c = await client();
+    const { cust, q } = await quoteAndJob(c);
+    await c.req('POST', `/api/quotes/${q.id}/send`);
+    await c.req('POST', `/api/quotes/${q.id}/accept`, { acceptedOptions: [] });
+    const job = (await c.req('POST', `/api/quotes/${q.id}/convert`)).body;
+    const inv = (
+      await c.req('POST', `/api/jobs/${job.id}/invoices`, { source: 'quote', mode: 'whole' })
+    ).body;
+    // A draft isn't owed yet.
+    const before = (await c.req('GET', `/api/invoices/statement/${cust.id}/document`)).body;
+    expect(before.kind).toBe('statement');
+    expect(before.jobTitle).toBe('Nothing owed');
+    const approved = await c.req('POST', `/api/invoices/${inv.id}/approve`, undefined, {
+      'if-match': `"${inv.version}"`,
+    });
+    expect(approved.status).toBe(200);
+    const r = await c.req('GET', `/api/invoices/statement/${cust.id}/document`);
+    expect(r.status).toBe(200);
+    expect(r.body.sections[0].rows.map((x: { description: string }) => x.description)).toEqual([
+      `Invoice ${approved.body.number}`,
+    ]);
+    expect(r.body.totals[0]).toMatchObject({
+      label: 'Total owed',
+      pence: approved.body.totalPence,
+    });
+    expect(r.body.payment.accountName).toBe('Test Electrical');
+    const { res, bytes } = await pdf(c, `/api/invoices/statement/${cust.id}/pdf`);
+    expect(res.status).toBe(200);
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+
+    const sub = await clientFor(await addMember(c.tenantId, 'subcontractor'), c);
+    expect((await sub.req('GET', `/api/invoices/statement/${cust.id}/document`)).status).toBe(403);
+    const missing = await c.req(
+      'GET',
+      '/api/invoices/statement/00000000-0000-4000-8000-000000000000/document',
+    );
+    expect(missing.status).toBe(404);
+  });
+});

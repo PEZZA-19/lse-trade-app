@@ -11,9 +11,11 @@ import {
   creditNoteDocument,
   invoiceDocument,
   quoteDocument,
+  statementDocument,
   type BusinessDocument,
   type CreditNoteDto,
   type InvoiceDetailDto,
+  type InvoiceSummaryDto,
   contactInput,
   customerCreate,
   customerUpdate,
@@ -691,6 +693,30 @@ function documentFor(kind: 'quotes' | 'invoices' | 'credit-notes', id: string): 
   return quoteDocument(quoteDetail(qt), settings, to, todayIso);
 }
 
+/** Same model as GET /api/invoices/statement/:customerId/document. */
+function statementFor(customerId: string): BusinessDocument {
+  const ctx = billingCtx();
+  const cu = ctx.customer(customerId);
+  const bp = ctx.billPayer(customerId);
+  const to = bp?.email
+    ? { name: `${bp.name} (${cu.name})`, email: bp.email, address: cu.billingAddress }
+    : { name: cu.name, email: cu.email, address: cu.billingAddress };
+  const jobIds = new Set(db!.jobs.filter((j) => j.customerId === customerId).map((j) => j.id));
+  const owed = (
+    billingRoute(
+      ctx,
+      'GET',
+      ['invoices'],
+      new URLSearchParams({ filter: 'outstanding' }),
+      undefined,
+    ) as InvoiceSummaryDto[]
+  ).filter((i) => jobIds.has(i.jobId));
+  const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Guernsey' }).format(
+    new Date(),
+  );
+  return statementDocument(to, owed, settingsDto(), todayIso);
+}
+
 function route(method: string, path: string, query: URLSearchParams, body: unknown): unknown {
   const seg = path.split('/').filter(Boolean);
   const [a, id, sub] = seg;
@@ -702,6 +728,8 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
     if (method === 'GET' && !id) return { available: { google: false }, connections: [] };
     return fail(503, 'not_configured', 'Two-way calendar sync isn’t available in the demo.');
   }
+  if (method === 'GET' && a === 'invoices' && id === 'statement' && seg[3] === 'document')
+    return statementFor(sub!);
   if (
     method === 'GET' &&
     sub === 'document' &&

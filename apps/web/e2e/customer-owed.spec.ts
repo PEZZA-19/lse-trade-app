@@ -25,4 +25,12 @@ test('a customer’s page shows their unpaid invoices and what they owe', async 
   const owed = page.getByRole('list', { name: 'Unpaid invoices' });
   await expect(owed.getByRole('link', { name: new RegExp(`Rewire ${stamp}`) })).toBeVisible();
   await expect(page.getByText('£120.00 owed, none overdue.')).toBeVisible();
+
+  // The statement puts them on one page, ready to share.
+  await owed.getByRole('button', { name: /Statement/ }).click();
+  const sheet = page.getByRole('dialog', { name: `Statement · Owes ${stamp}` });
+  await expect(sheet.getByText('1 unpaid invoice')).toBeVisible();
+  await expect(sheet.getByRole('cell', { name: /Invoice .*Rewire/ })).toBeVisible();
+  await expect(sheet.getByText('Total owed')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Share' })).toBeEnabled();
 });
