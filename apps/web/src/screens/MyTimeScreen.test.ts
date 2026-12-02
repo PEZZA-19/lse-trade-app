@@ -16,3 +16,12 @@ describe('minutesOn', () => {
     expect(minutesOn({ startedAt: at(5, 9), endedAt: at(5, 10) }, day)).toBe(0);
   });
 });
+
+describe('week links', () => {
+  it('reads ?week= as the Monday of that week, and writes local dates', async () => {
+    const { weekFromSearch, isoDay } = await import('./MyTimeScreen');
+    const w = weekFromSearch('?week=2026-11-26'); // a Thursday
+    expect(isoDay(w)).toBe('2026-11-23');
+    expect(isoDay(weekFromSearch('?week=nonsense'))).toBe(isoDay(weekFromSearch('')));
+  });
+});

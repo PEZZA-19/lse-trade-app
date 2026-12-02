@@ -1299,12 +1299,27 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
     const j = getJob(t.jobId);
     return { jobId: j.id, jobNumber: j.number, jobTitle: j.title, startedAt: t.startedAt };
   }
+  if (a === 'team-time' && method === 'GET') {
+    const r = parse(appointmentRange, { from: query.get('from'), to: query.get('to') });
+    const from = +new Date(r.from);
+    const to = +new Date(r.to);
+    return MEMBERS.map((m) => ({
+      ...m,
+      minutes: db!.timesheets
+        .filter((t) => (t.userId ?? DEMO_USER.id) === m.userId)
+        .reduce((sum, t) => {
+          const ms = Math.min(+new Date(t.endedAt), to) - Math.max(+new Date(t.startedAt), from);
+          return sum + Math.max(0, Math.round(ms / 60_000));
+        }, 0),
+    })).sort((x, y) => y.minutes - x.minutes || x.name.localeCompare(y.name));
+  }
   if (a === 'my-time' && method === 'GET') {
-    // The demo's one person is the owner: all the demo time is theirs.
     const r = parse(appointmentRange, { from: query.get('from'), to: query.get('to') });
     const from = new Date(r.from).toISOString();
     const to = new Date(r.to).toISOString();
+    const who = query.get('userId') || DEMO_USER.id;
     return db!.timesheets
+      .filter((t) => (t.userId ?? DEMO_USER.id) === who)
       .filter((t) => t.startedAt < to && t.endedAt > from)
       .sort((x, y) => x.startedAt.localeCompare(y.startedAt))
       .map((t) => {

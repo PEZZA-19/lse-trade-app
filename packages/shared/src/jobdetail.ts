@@ -247,3 +247,11 @@ export interface MyTimeEntryDto {
   source: 'timer' | 'manual';
   note: string | null;
 }
+
+/** One person's logged hours in a range, for Team Time (owner and Accounts only). */
+export interface TeamTimeDto {
+  userId: string;
+  name: string;
+  role: string;
+  minutes: number;
+}

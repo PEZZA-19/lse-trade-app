@@ -161,6 +161,16 @@ export function MoreScreen() {
               sub="Your hours, week by week"
             />
           </li>
+          {money && (
+            <li>
+              <LinkRow
+                to="/team-time"
+                lead={icon(IconClock)}
+                title="Team Time"
+                sub="Everyone’s hours, for paying and checking"
+              />
+            </li>
+          )}
           <li>
             <LinkRow
               to="/calendar"

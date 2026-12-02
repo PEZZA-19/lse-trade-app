@@ -4,7 +4,9 @@ import {
   signedLineTotal,
   type JobNoteDto,
   type JobPhotoDto,
+  canSee,
   type MyTimeEntryDto,
+  type TeamTimeDto,
   type jobLineCreate,
   type jobLineUpdate,
   type jobNoteCreate,
@@ -21,6 +23,7 @@ import { audit } from './audit';
 import { getJob, lockJob } from './jobs';
 import { defaultMarkup } from './pricelist';
 import { assertMember } from './schedule';
+import { accessOf } from './access';
 
 const isOwner = (auth: Auth) => auth.role === 'owner';
 
@@ -300,11 +303,44 @@ export async function addNote(
 }
 
 /** The signed-in person's own time between two moments, oldest first (no money). */
+/** Seeing other people's hours (Team Time): the owner, and anyone with Accounts access. */
+export function assertCanSeeTeamTime(auth: Auth) {
+  if (auth.role !== 'owner' && !canSee(accessOf(auth), 'financials'))
+    throw new AppError(403, 'forbidden', 'Only the owner or someone with Accounts sees team hours');
+}
+
+/** Everyone's hours in a range, per person (people with none show 0), for Team Time. */
+export async function listTeamTime(
+  tx: Tx,
+  auth: Auth,
+  range: { from: string; to: string },
+): Promise<TeamTimeDto[]> {
+  assertCanSeeTeamTime(auth);
+  const rows = await tx<{ userId: string; name: string; role: string; minutes: number }[]>`
+    SELECT m.user_id, u.name, m.role,
+           COALESCE(round(sum(extract(epoch FROM
+             LEAST(t.ended_at, ${range.to}::timestamptz) - GREATEST(t.started_at, ${range.from}::timestamptz)
+           ) / 60) FILTER (WHERE t.id IS NOT NULL)), 0)::int AS minutes
+      FROM memberships m
+      JOIN users u ON u.id = m.user_id
+      LEFT JOIN timesheets t ON t.user_id = m.user_id
+           AND t.started_at < ${range.to} AND t.ended_at > ${range.from}
+     WHERE m.tenant_id = app_current_tenant()
+     GROUP BY m.user_id, u.name, m.role
+     ORDER BY minutes DESC, u.name`;
+  return [...rows];
+}
+
 export async function listMyTime(
   tx: Tx,
   auth: Auth,
   range: { from: string; to: string },
+  userId: string = auth.userId,
 ): Promise<MyTimeEntryDto[]> {
+  if (userId !== auth.userId) {
+    assertCanSeeTeamTime(auth);
+    await assertMember(tx, auth, userId);
+  }
   const rows = await tx<
     {
       id: string;
@@ -323,7 +359,7 @@ export async function listMyTime(
       FROM timesheets t
       JOIN jobs j ON j.id = t.job_id
       JOIN customers c ON c.id = j.customer_id
-     WHERE t.user_id = ${auth.userId}
+     WHERE t.user_id = ${userId}
        AND t.started_at < ${range.to} AND t.ended_at > ${range.from}
      ORDER BY t.started_at, t.id`;
   return rows.map((r) => ({

@@ -322,3 +322,47 @@ describe('jobs: Mine', () => {
     expect(ids).not.toContain(b.id);
   });
 });
+
+describe('Team Time', () => {
+  it('shows the owner everyone’s hours, clipped to the range; others are refused', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const job = (await c.req('POST', '/api/jobs', { customerId: cust.id, title: 'Team' })).body;
+    const sub = await member(c, 'subcontractor');
+    const staff = await member(c, 'staff');
+    await c.req('POST', `/api/jobs/${job.id}/assignees`, { userId: sub.id });
+    const at = (d: number, h: number) => new Date(Date.UTC(2026, 10, d, h)).toISOString();
+    const s = await sub.client();
+    // 3 h on the 3rd, and an overnight 22:00–02:00 from the 4th into the 5th.
+    await s.req('POST', `/api/jobs/${job.id}/timesheets`, {
+      startedAt: at(3, 8),
+      endedAt: at(3, 11),
+    });
+    await s.req('POST', `/api/jobs/${job.id}/timesheets`, {
+      startedAt: at(4, 22),
+      endedAt: at(5, 2),
+    });
+    const range = `from=${encodeURIComponent(at(3, 0))}&to=${encodeURIComponent(at(5, 0))}`;
+
+    const team = await c.req('GET', `/api/team-time?${range}`);
+    expect(team.status, JSON.stringify(team.body)).toBe(200);
+    const byId = Object.fromEntries(
+      team.body.map((t: { userId: string; minutes: number }) => [t.userId, t.minutes]),
+    );
+    expect(byId[sub.id]).toBe(180 + 120); // only the part before midnight on the 4th counts
+    expect(byId[staff.id]).toBe(0);
+    expect(byId[c.userId]).toBe(0);
+
+    const entries = await c.req('GET', `/api/my-time?${range}&userId=${sub.id}`);
+    expect(entries.status).toBe(200);
+    expect(entries.body).toHaveLength(2);
+
+    // Office staff (Accounts access by default) see them too; subcontractors only their own.
+    const st = await staff.client();
+    expect((await st.req('GET', `/api/team-time?${range}`)).status).toBe(200);
+    expect((await s.req('GET', `/api/team-time?${range}`)).status).toBe(403);
+    expect((await s.req('GET', `/api/my-time?${range}&userId=${staff.id}`)).status).toBe(403);
+    expect((await s.req('GET', `/api/my-time?${range}&userId=${sub.id}`)).status).toBe(200);
+    expect((await c.req('GET', `/api/my-time?${range}&userId=nope`)).status).toBe(404);
+  });
+});
