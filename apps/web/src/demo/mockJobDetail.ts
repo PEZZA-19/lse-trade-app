@@ -20,6 +20,7 @@ export interface DemoNote {
   userId: string;
   body: string;
   createdAt: string;
+  editedAt?: string | null;
 }
 export interface DemoPhoto {
   id: string;
@@ -73,7 +74,11 @@ export function notesFor(c: JobDetailCtx, jobId: string): JobNoteDto[] {
   return c.db.notes
     .filter((n) => n.jobId === jobId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map(({ jobId: _j, ...n }) => ({ ...n, userName: name(c, n.userId) }));
+    .map(({ jobId: _j, ...n }) => ({
+      ...n,
+      editedAt: n.editedAt ?? null,
+      userName: name(c, n.userId),
+    }));
 }
 export function photosFor(c: JobDetailCtx, jobId: string): JobPhotoDto[] {
   return c.db.photos
@@ -293,6 +298,13 @@ export function jobDetailRoute(
     }
   }
 
+  if (a === 'notes' && id && method === 'PATCH') {
+    const n = c.db.notes.find((x) => x.id === id) ?? c.fail(404, 'not_found', 'Note not found');
+    if (n.userId !== c.userId) c.fail(403, 'not_yours', 'You can only change notes you wrote.');
+    n.body = c.parse(jobNoteCreate, body).body;
+    n.editedAt = c.now();
+    return notesFor(c, n.jobId);
+  }
   if (a === 'notes' && id && method === 'DELETE') {
     const n = c.db.notes.find((x) => x.id === id) ?? c.fail(404, 'not_found', 'Note not found');
     c.db.notes.splice(c.db.notes.indexOf(n), 1);

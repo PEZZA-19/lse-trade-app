@@ -84,6 +84,14 @@ export const useNotes = (jobId: string) =>
   });
 export const useAddNote = () =>
   useJobAdd<{ body: string }>((id) => `/jobs/${id}/notes`, { result: 'notes' });
+export function useUpdateNote(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; body: string }) =>
+      api<JobNoteDto[]>('PATCH', `/notes/${v.id}`, { body: v.body }),
+    onSuccess: (n) => qc.setQueryData(['job-notes', jobId], n),
+  });
+}
 export function useDeleteNote(jobId: string) {
   const qc = useQueryClient();
   return useMutation({

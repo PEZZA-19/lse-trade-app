@@ -161,6 +161,8 @@ export interface JobNoteDto {
   userName: string;
   body: string;
   createdAt: string;
+  /** Set when the writer has corrected it since. */
+  editedAt: string | null;
 }
 
 export interface JobPhotoDto {

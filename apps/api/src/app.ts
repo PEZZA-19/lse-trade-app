@@ -1117,6 +1117,11 @@ export function createApp(deps: AppDeps) {
       jobDetail.addNote(tx, c.var.auth, id, input),
     );
   });
+  app.patch('/api/notes/:id', async (c) => {
+    const id = uuidParam(c);
+    const input = parse(jobNoteCreate, await jsonBody(c.req));
+    return c.json(await c.var.tx((tx) => jobDetail.updateNote(tx, c.var.auth, id, input)));
+  });
   app.delete('/api/notes/:id', async (c) => {
     const id = uuidParam(c);
     return c.json(await c.var.tx((tx) => jobDetail.deleteNote(tx, c.var.auth, id)));

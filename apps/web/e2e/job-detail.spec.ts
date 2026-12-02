@@ -95,9 +95,16 @@ test('job detail: log, edit and delete time by hand; add, edit and remove a mate
   await sheet.getByLabel('Note').fill('E2E isolator is in the shed');
   await sheet.getByRole('button', { name: 'Add' }).click();
   await expect(notes).toContainText('E2E isolator is in the shed');
+  // The writer can correct it; it's then marked "edited".
+  await notes.getByRole('button', { name: /E2E isolator/ }).click();
+  sheet = page.getByRole('dialog', { name: 'Edit Note' });
+  await sheet.getByLabel('Note').fill('E2E isolator is in the barn');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(notes).toContainText('E2E isolator is in the barn');
+  await expect(notes.getByRole('button', { name: /E2E isolator/ })).toContainText('edited');
   await notes.getByRole('button', { name: /E2E isolator/ }).click();
   await page
-    .getByRole('dialog', { name: 'Note' })
+    .getByRole('dialog', { name: 'Edit Note' })
     .getByRole('button', { name: 'Delete Note' })
     .click();
   await expect(notes).not.toContainText('E2E isolator');

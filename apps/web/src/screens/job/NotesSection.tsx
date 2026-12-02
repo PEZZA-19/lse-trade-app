@@ -2,7 +2,7 @@ import type { JobNoteDto } from '@lse/shared';
 import { useState } from 'react';
 import { useMe } from '../../api/hooks';
 import { usePendingAdds } from '../../offline';
-import { useAddNote, useDeleteNote, useNotes } from '../../api/jobDetail';
+import { useAddNote, useDeleteNote, useNotes, useUpdateNote } from '../../api/jobDetail';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, ButtonRow, List, Section, StaticRow, TextAreaField } from '../../components/ui';
@@ -43,6 +43,7 @@ export function NotesSection({ job }: { job: { id: string; number: string } }) {
               <span className="row__title note-body">{n.body}</span>
               <span className="row__sub">
                 {n.userName} · {formatDateTime(n.createdAt)}
+                {n.editedAt ? ' · edited' : ''}
               </span>
             </span>
           );
@@ -74,7 +75,12 @@ export function NotesSection({ job }: { job: { id: string; number: string } }) {
       </List>
       {adding && <AddNoteSheet job={job} onClose={() => setAdding(false)} />}
       {deleting && (
-        <DeleteNoteSheet jobId={jobId} note={deleting} onClose={() => setDeleting(null)} />
+        <NoteSheet
+          jobId={jobId}
+          note={deleting}
+          canEdit={deleting.userId === me.data?.user.id}
+          onClose={() => setDeleting(null)}
+        />
       )}
     </Section>
   );
@@ -145,26 +151,73 @@ function AddNoteSheet({
   );
 }
 
-function DeleteNoteSheet({
+/** Tap a note: the writer can correct or delete it; the owner can delete anyone's. */
+function NoteSheet({
   jobId,
   note,
+  canEdit,
   onClose,
 }: {
   jobId: string;
   note: JobNoteDto;
+  canEdit: boolean;
   onClose: () => void;
 }) {
   const remove = useDeleteNote(jobId);
+  const update = useUpdateNote(jobId);
+  const [body, setBody] = useState(note.body);
   const toast = useToast();
+  const changed = body.trim() !== note.body.trim();
+  const save = () => {
+    if (!changed || !body.trim() || update.isPending) return;
+    update.mutate(
+      { id: note.id, body },
+      { onSuccess: () => (toast.show('Note saved'), onClose()) },
+    );
+  };
+  const error = update.error ?? remove.error;
   return (
-    <Sheet open title="Note" onClose={onClose} cancelLabel="Done">
-      <p className="sheet__text note-body">{note.body}</p>
+    <Sheet
+      open
+      title={canEdit ? 'Edit Note' : 'Note'}
+      onClose={onClose}
+      cancelLabel={canEdit ? 'Cancel' : 'Done'}
+      action={
+        canEdit ? (
+          <Button
+            variant="plain"
+            onClick={save}
+            disabled={!changed || !body.trim()}
+            loading={update.isPending}
+          >
+            Save
+          </Button>
+        ) : undefined
+      }
+    >
+      {canEdit ? (
+        <Section>
+          <List className="form-list">
+            <TextAreaField
+              label="Note"
+              rows={5}
+              maxLength={4000}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              data-autofocus
+            />
+          </List>
+        </Section>
+      ) : (
+        <p className="sheet__text note-body">{note.body}</p>
+      )}
       <p className="sheet-hint">
         {note.userName} · {formatDateTime(note.createdAt)}
+        {note.editedAt ? ` · edited ${formatDateTime(note.editedAt)}` : ''}
       </p>
-      {remove.error && (
+      {error && (
         <p className="field-error" role="alert">
-          {remove.error.message}
+          {error.message}
         </p>
       )}
       <div className="button-stack">

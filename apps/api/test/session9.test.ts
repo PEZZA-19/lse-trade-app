@@ -241,3 +241,27 @@ describe('archiving a customer', () => {
     }
   });
 });
+
+describe('correcting a note', () => {
+  it('lets the writer change it (marked edited), but nobody else, not even the owner', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const job = (await c.req('POST', '/api/jobs', { customerId: cust.id, title: 'Notes' })).body;
+    const staff = await member(c, 'staff');
+    const s = await staff.client();
+    const added = await s.req('POST', `/api/jobs/${job.id}/notes`, { body: 'Key under the mat' });
+    expect(added.status).toBe(201);
+    const note = added.body[0];
+    expect(note.editedAt).toBeNull();
+
+    const fixed = await s.req('PATCH', `/api/notes/${note.id}`, { body: 'Key in the shed' });
+    expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
+    expect(fixed.body[0]).toMatchObject({ body: 'Key in the shed' });
+    expect(fixed.body[0].editedAt).toBeTruthy();
+
+    const owner = await c.req('PATCH', `/api/notes/${note.id}`, { body: 'Owner wording' });
+    expect(owner.status).toBe(403);
+    const empty = await s.req('PATCH', `/api/notes/${note.id}`, { body: '' });
+    expect(empty.status).toBe(422);
+  });
+});

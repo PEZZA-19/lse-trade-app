@@ -265,12 +265,23 @@ async function assertJobVisible(tx: Tx, jobId: string) {
 export async function listNotes(tx: Tx, jobId: string): Promise<JobNoteDto[]> {
   await assertJobVisible(tx, jobId);
   const rows = await tx<
-    { id: string; userId: string; userName: string; body: string; createdAt: Date }[]
+    {
+      id: string;
+      userId: string;
+      userName: string;
+      body: string;
+      createdAt: Date;
+      editedAt: Date | null;
+    }[]
   >`
-    SELECT n.id, n.user_id, u.name AS user_name, n.body, n.created_at
+    SELECT n.id, n.user_id, u.name AS user_name, n.body, n.created_at, n.edited_at
       FROM job_notes n JOIN users u ON u.id = n.user_id
      WHERE n.job_id = ${jobId} ORDER BY n.created_at DESC`;
-  return rows.map((r) => ({ ...r, createdAt: isoNN(r.createdAt) }));
+  return rows.map((r) => ({
+    ...r,
+    createdAt: isoNN(r.createdAt),
+    editedAt: r.editedAt ? r.editedAt.toISOString() : null,
+  }));
 }
 
 export async function addNote(
@@ -285,6 +296,26 @@ export async function addNote(
            VALUES (${auth.tenantId}, ${jobId}, ${auth.userId}, ${input.body})`;
   await audit(tx, auth, 'note_add', 'job', jobId, {});
   return listNotes(tx, jobId);
+}
+
+/** Only the person who wrote a note may change its words (the owner may delete any). */
+export async function updateNote(
+  tx: Tx,
+  auth: Auth,
+  id: string,
+  input: z.output<typeof jobNoteCreate>,
+) {
+  assertCanRecord(auth);
+  const [n] = await tx<{ jobId: string; userId: string; body: string }[]>`
+    SELECT job_id, user_id, body FROM job_notes WHERE id = ${id} FOR UPDATE`;
+  if (!n) throw notFound('Note');
+  if (n.userId !== auth.userId)
+    throw new AppError(403, 'not_yours', 'You can only change notes you wrote.');
+  if (n.body !== input.body) {
+    await tx`UPDATE job_notes SET body = ${input.body}, edited_at = now() WHERE id = ${id}`;
+    await audit(tx, auth, 'note_edit', 'job', n.jobId, { noteId: id });
+  }
+  return listNotes(tx, n.jobId);
 }
 
 export async function deleteNote(tx: Tx, auth: Auth, id: string) {
