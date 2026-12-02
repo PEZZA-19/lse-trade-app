@@ -43,6 +43,7 @@ import { useSync } from '../offline';
 import { pendingEdits } from '../offline/overlay';
 import { quoteLinesToInput } from '../offline/fields';
 import { LineSheet } from './sheets/LineSheet';
+import { NewQuoteSheet } from './sheets/NewQuoteSheet';
 import { KitLineSheet, KitPickerSheet, componentsSummary } from './sheets/KitSheets';
 import { useKits } from '../api/billing';
 import { kitLabourIndex, kitPriceChanged, type QuoteKitSnapshot } from '@lse/shared';
@@ -110,6 +111,7 @@ function QuoteEditor({ quote: q }: { quote: QuoteDetailDto }) {
     'notes' in waiting ? String(waiting.notes ?? '') : (q.current.notes ?? ''),
   );
   const [editing, setEditing] = useState<number | 'new' | null>(null);
+  const [copying, setCopying] = useState(false);
   const [kitEditing, setKitEditing] = useState<number | null>(null);
   const [addingKit, setAddingKit] = useState(false);
   const [accepting, setAccepting] = useState(false);
@@ -596,6 +598,30 @@ function QuoteEditor({ quote: q }: { quote: QuoteDetailDto }) {
           )}
         </List>
       </Section>
+
+      <Section>
+        <List>
+          <li>
+            <ButtonRow
+              onClick={() => setCopying(true)}
+              title={<span className="row-action">Copy to a New Quote…</span>}
+            />
+          </li>
+        </List>
+      </Section>
+      <NewQuoteSheet
+        open={copying}
+        onClose={() => setCopying(false)}
+        copy={{
+          fromNumber: q.displayNumber,
+          customerId: q.customerId,
+          siteId: q.site?.id ?? null,
+          title,
+          notes: notes || null,
+          validDays: q.current.validDays,
+          lines,
+        }}
+      />
 
       {q.revisions.length > 1 && (
         <Section header="History">

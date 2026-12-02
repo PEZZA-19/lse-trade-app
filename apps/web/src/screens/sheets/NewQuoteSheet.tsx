@@ -1,3 +1,4 @@
+import type { QuoteLineInput } from '@lse/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { usePendingCustomers } from '../../offline';
@@ -8,17 +9,35 @@ import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, List, Section, SelectField, TextField } from '../../components/ui';
 
-/** Pick a customer (preset when started from a customer), a site, and a short title. Lines come next. */
-export function NewQuoteSheet(props: { open: boolean; onClose: () => void; customerId?: string }) {
+/** What's carried over when a quote is copied: everything but the number, status and history. */
+export interface QuoteCopy {
+  fromNumber: string;
+  customerId: string;
+  siteId: string | null;
+  title: string;
+  notes: string | null;
+  validDays: number;
+  lines: QuoteLineInput[];
+}
+
+type Props = { open: boolean; onClose: () => void; customerId?: string; copy?: QuoteCopy };
+
+/**
+ * Pick a customer (preset when started from a customer), a site, and a short title. Lines come
+ * next. With `copy`, it starts a new draft with another quote's lines, for the same customer or
+ * another one.
+ */
+export function NewQuoteSheet(props: Props) {
   // Mounted only while open, so every opening starts from fresh defaults.
   return props.open ? <NewQuoteSheetInner {...props} /> : null;
 }
 
-function NewQuoteSheetInner(props: { open: boolean; onClose: () => void; customerId?: string }) {
-  const [customerId, setCustomerId] = useState(props.customerId ?? '');
+function NewQuoteSheetInner(props: Props) {
+  const copy = props.copy;
+  const [customerId, setCustomerId] = useState(props.customerId ?? copy?.customerId ?? '');
   // undefined = use the customer's first site (most jobs need no extra tap)
-  const [chosenSite, setChosenSite] = useState<string>();
-  const [title, setTitle] = useState('');
+  const [chosenSite, setChosenSite] = useState<string | undefined>(copy?.siteId ?? undefined);
+  const [title, setTitle] = useState(copy?.title ?? '');
   const customers = useCustomers();
   const waiting = usePendingCustomers();
   const waitingPick = waiting.find((p) => p.ref === customerId);
@@ -40,7 +59,16 @@ function NewQuoteSheetInner(props: { open: boolean; onClose: () => void; custome
   const submit = () => {
     if (!ready || create.isPending) return;
     create.mutate(
-      { customerId, siteId: siteId || null, title },
+      copy
+        ? {
+            customerId,
+            siteId: siteId || null,
+            title,
+            notes: copy.notes ?? undefined,
+            validDays: copy.validDays,
+            lines: copy.lines,
+          }
+        : { customerId, siteId: siteId || null, title },
       {
         onSuccess: (r) => {
           close();
@@ -49,7 +77,11 @@ function NewQuoteSheetInner(props: { open: boolean; onClose: () => void; custome
             navigate('/quotes');
             return;
           }
-          toast.show(`Quote ${r.record.number} started`);
+          toast.show(
+            copy
+              ? `Quote ${r.record.number} copied from ${copy.fromNumber}`
+              : `Quote ${r.record.number} started`,
+          );
           navigate(`/quotes/${r.record.id}`);
         },
       },
@@ -60,7 +92,7 @@ function NewQuoteSheetInner(props: { open: boolean; onClose: () => void; custome
     <Sheet
       open={props.open}
       onClose={close}
-      title="New Quote"
+      title={copy ? 'Copy Quote' : 'New Quote'}
       action={
         <Button
           variant="plain"
@@ -69,7 +101,7 @@ function NewQuoteSheetInner(props: { open: boolean; onClose: () => void; custome
           loading={create.isPending}
           style={{ fontWeight: 600 }}
         >
-          Create
+          {copy ? 'Copy' : 'Create'}
         </Button>
       }
     >
@@ -83,6 +115,8 @@ function NewQuoteSheetInner(props: { open: boolean; onClose: () => void; custome
           footer={
             create.isError && !Object.keys(fields).length ? (
               <span style={{ color: 'var(--red)' }}>{create.error.message}</span>
+            ) : copy ? (
+              `${copy.lines.length} ${copy.lines.length === 1 ? 'line' : 'lines'} and the notes are copied into a new draft. Lines without their own markup use the chosen customer’s.`
             ) : (
               'You’ll add the lines next. The quote number is given when it’s created.'
             )
