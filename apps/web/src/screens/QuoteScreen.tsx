@@ -11,6 +11,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import {
   useConvertQuote,
+  useCustomer,
   useMe,
   useQuote,
   useQuoteAction,
@@ -19,7 +20,7 @@ import {
   useSession,
   useUpdateQuote,
 } from '../api/hooks';
-import { IconDoc, IconJobs, IconPlusCircle, IconQuotes } from '../components/icons';
+import { IconDoc, IconJobs, IconPhone, IconPlusCircle, IconQuotes } from '../components/icons';
 import { DocumentSheet } from './documents/DocumentSheet';
 import { SaveStatus } from '../components/SaveStatus';
 import { Sheet } from '../components/Sheet';
@@ -82,6 +83,15 @@ export function QuoteScreen() {
 
 function QuoteEditor({ quote: q }: { quote: QuoteDetailDto }) {
   const me = useMe();
+  // Who to ring about a sent quote: whoever pays the bills, else the customer's own number.
+  const customer = useCustomer(q.status === 'sent' ? q.customerId : '').data;
+  const payer = customer?.contacts.find((p) => p.role === 'bill_payer' && p.phone);
+  const callName = payer?.name ?? q.customerName;
+  const callPhone = payer?.phone ?? customer?.phone ?? null;
+  const [openedAt] = useState(() => Date.now());
+  const sentDays = q.current.sentAt
+    ? Math.floor((openedAt - Date.parse(q.current.sentAt)) / 86_400_000)
+    : null;
   const session = useSession();
   const isOwner = session.data?.role === 'owner';
   const creditChoice = useQuoteCreditChoice(q.id);
@@ -428,6 +438,26 @@ function QuoteEditor({ quote: q }: { quote: QuoteDetailDto }) {
             </p>
           )}
         </div>
+      )}
+
+      {q.status === 'sent' && callPhone && (
+        <Section>
+          <List>
+            <li>
+              <a className="row row__link" href={`tel:${callPhone}`}>
+                <IconPhone width={22} height={22} color="var(--green)" aria-hidden />
+                <span className="row__main">
+                  <span className="row__title">Call {callName}</span>
+                  <span className="row__sub">
+                    {sentDays === null
+                      ? callPhone
+                      : `Sent ${sentDays === 0 ? 'today' : sentDays === 1 ? 'yesterday' : `${sentDays} days ago`} · ${callPhone}`}
+                  </span>
+                </span>
+              </a>
+            </li>
+          </List>
+        </Section>
       )}
 
       <Section>

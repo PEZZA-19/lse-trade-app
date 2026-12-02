@@ -32,4 +32,10 @@ test('Today lists sent quotes waiting a week or more', async ({ page }) => {
   const chase = page.getByRole('list', { name: 'Quotes to chase' });
   await expect(chase).toBeVisible();
   await expect(chase.getByText(/sent \d+ days ago/).first()).toBeVisible();
+
+  // On the quote itself: one tap to ring whoever pays the bills.
+  await page.goto(`/quotes/${q.id}`);
+  const call = page.getByRole('link', { name: /^Call / });
+  await expect(call).toHaveAttribute('href', /^tel:/);
+  await expect(call).toContainText('Sent 8 days ago');
 });
