@@ -36,6 +36,8 @@ import { NewQuoteSheet } from './sheets/NewQuoteSheet';
 import { AddContactSheet, AddSiteSheet } from './sheets/SiteContactSheets';
 import { EditContactSheet, EditCustomerSheet, EditSiteSheet } from './sheets/CustomerEditSheets';
 
+const SHOWN = 5;
+
 export function CustomerScreen() {
   const { id = '' } = useParams();
   const customer = useCustomer(id);
@@ -45,6 +47,9 @@ export function CustomerScreen() {
   const [editSite, setEditSite] = useState<SiteDto | null>(null);
   const [editContact, setEditContact] = useState<ContactDto | null>(null);
   const [archiving, setArchiving] = useState(false);
+  // Long-standing customers: the newest few, with the rest a tap away.
+  const [allQuotes, setAllQuotes] = useState(false);
+  const [allJobs, setAllJobs] = useState(false);
   const qc = useQueryClient();
   const toast = useToast();
   const archive = useMutation({
@@ -293,7 +298,7 @@ export function CustomerScreen() {
       {c.quotes.length > 0 && (
         <Section header="Quotes">
           <List>
-            {c.quotes.map((q) => (
+            {(allQuotes ? c.quotes : c.quotes.slice(0, SHOWN)).map((q) => (
               <li key={q.id}>
                 <LinkRow
                   to={`/quotes/${q.id}`}
@@ -308,13 +313,21 @@ export function CustomerScreen() {
                 />
               </li>
             ))}
+            {!allQuotes && c.quotes.length > SHOWN && (
+              <li>
+                <ButtonRow
+                  onClick={() => setAllQuotes(true)}
+                  title={<span className="row-action">Show All {c.quotes.length} Quotes</span>}
+                />
+              </li>
+            )}
           </List>
         </Section>
       )}
       {c.jobs.length > 0 && (
         <Section header="Jobs">
           <List>
-            {c.jobs.map((j) => (
+            {(allJobs ? c.jobs : c.jobs.slice(0, SHOWN)).map((j) => (
               <li key={j.id}>
                 <LinkRow
                   to={`/jobs/${j.id}`}
@@ -324,6 +337,14 @@ export function CustomerScreen() {
                 />
               </li>
             ))}
+            {!allJobs && c.jobs.length > SHOWN && (
+              <li>
+                <ButtonRow
+                  onClick={() => setAllJobs(true)}
+                  title={<span className="row-action">Show All {c.jobs.length} Jobs</span>}
+                />
+              </li>
+            )}
           </List>
         </Section>
       )}
