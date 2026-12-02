@@ -26,7 +26,7 @@ export function PendingCreates({ kind }: { kind: Kind }) {
         <>
           Saved on this phone.{' '}
           {kind === 'customer'
-            ? 'Add quotes and jobs for them once they’ve synced.'
+            ? 'You can start quotes and jobs for them now (pick them under “Waiting to sync”); they’re sent straight after the customer.'
             : `The ${NOUN[kind]} number is given when it syncs.`}{' '}
           {failed && <Link to="/sync">Fix in Sync</Link>}
         </>

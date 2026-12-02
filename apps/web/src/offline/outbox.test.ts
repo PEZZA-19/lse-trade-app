@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import type { JobDetailDto } from '@lse/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { idbOutboxStorage, openOfflineDb } from './idb';
-import { Outbox, type OutboxOp, type SendError } from './outbox';
+import { Outbox, refsIn, resolveRef, type OutboxOp, type SendError } from './outbox';
 
 let dbCount = 0;
 const stg = (id: string) =>
@@ -372,5 +372,103 @@ describe('outbox: bookings and assignments made with no signal', () => {
       'appointment',
       null,
     ]);
+  });
+});
+
+describe('outbox: work for a customer added with no signal', () => {
+  it('sends the customer first, then the quote and job with the real ids filled in', async () => {
+    let online = false;
+    const sent: { path: string; body: Record<string, unknown> }[] = [];
+    const { outbox, make } = setup(async (op) => {
+      if (!online) throw httpError(0, 'network');
+      sent.push({ path: op.path, body: op.changes });
+      if (op.path === '/customers')
+        return { id: 'cust-9', version: 1, sites: [{ id: 'site-a' }, { id: 'site-b' }] } as never;
+      return { id: `made-${sent.length}`, version: 1 };
+    });
+    await outbox.enqueueAction({
+      id: 'k1',
+      entity: 'customer',
+      entityId: 'new:k1',
+      label: 'Ann Le Page',
+      path: '/customers',
+      body: { name: 'Ann Le Page', sites: [{ address: 'La Rue' }, { address: 'Le Port' }] },
+    });
+    await outbox.enqueueAction({
+      id: 'k2',
+      entity: 'quote',
+      entityId: 'new:k2',
+      label: 'Rewire',
+      path: '/quotes',
+      body: { customerId: 'new:k1', siteId: 'new:k1#site:1', title: 'Rewire' },
+    });
+    await outbox.enqueueAction({
+      id: 'k3',
+      entity: 'job',
+      entityId: 'new:k3',
+      label: 'Call-out',
+      path: '/jobs',
+      body: { customerId: 'new:k1', siteId: 'new:k1#site:0', title: 'Call-out' },
+    });
+    await outbox.flush();
+    expect(sent).toHaveLength(0);
+
+    // After a reload, once the signal is back.
+    online = true;
+    const revived = make();
+    await revived.flush();
+    expect(sent.map((s) => s.path)).toEqual(['/customers', '/quotes', '/jobs']);
+    expect(sent[1]!.body).toMatchObject({ customerId: 'cust-9', siteId: 'site-b' });
+    expect(sent[2]!.body).toMatchObject({ customerId: 'cust-9', siteId: 'site-a' });
+    expect(revived.getSnapshot().pending).toBe(0);
+  });
+
+  it('holds the quote back while the customer needs fixing, and sends it once fixed', async () => {
+    let refuse = true;
+    const sent: string[] = [];
+    const { outbox } = setup(async (op) => {
+      if (op.path === '/customers' && refuse) throw httpError(422, 'invalid', 'Name is required');
+      sent.push(op.path);
+      return { id: op.path === '/customers' ? 'cust-1' : 'q-1', version: 1, sites: [] } as never;
+    });
+    await outbox.enqueueAction({
+      id: 'c',
+      entity: 'customer',
+      entityId: 'new:c',
+      label: 'Customer',
+      path: '/customers',
+      body: { name: '' },
+    });
+    await outbox.enqueueAction({
+      id: 'q',
+      entity: 'quote',
+      entityId: 'new:q',
+      label: 'Quote',
+      path: '/quotes',
+      body: { customerId: 'new:c', siteId: 'new:c#site:0', title: 'Q' },
+    });
+    await outbox.flush();
+    const snap = outbox.getSnapshot();
+    expect(snap.ops.map((o) => o.status)).toEqual(['failed', 'pending']);
+    expect(sent).toEqual([]);
+    refuse = false;
+    await outbox.retry('c');
+    expect(sent).toEqual(['/customers', '/quotes']);
+    expect(outbox.getSnapshot().ops).toHaveLength(0);
+  });
+
+  it('finds and fills references in bodies and paths', () => {
+    const op = {
+      path: '/jobs/new:j1/notes',
+      changes: { customerId: 'new:c1', lines: [{ siteId: 'new:c1#site:2' }], note: 'new: text' },
+    };
+    expect([...refsIn(op)].sort()).toEqual(['new:c1', 'new:j1']);
+    expect(
+      resolveRef(op.changes, 'new:c1', { id: 'C', sites: [{ id: 'a' }, { id: 'b' }] }),
+    ).toEqual({
+      customerId: 'C',
+      lines: [{ siteId: '' }],
+      note: 'new: text',
+    });
   });
 });

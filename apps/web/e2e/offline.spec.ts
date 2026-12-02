@@ -196,3 +196,65 @@ test('offline create: a job and a customer are saved on the device, then made on
   await expect.poll(customerCount).toBe(1);
   await expect.poll(jobCount).toBe(1);
 });
+
+test('offline: add a customer, then a quote and a job for them, all sent in order when signal returns', async ({
+  page,
+  context,
+}) => {
+  const api = await serverApi(page.request);
+  const stamp = Date.now();
+  const name = `Offline Chain ${stamp}`;
+  await page.goto('/customers');
+  await expect(page.getByRole('button', { name: 'Add customer' }).first()).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Add customer' }).first().click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Address').fill('La Rue du Sentier, Sark');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText(/the customer is saved on this phone/)).toBeVisible();
+  await expect(page.getByText(/You can start quotes and jobs for them now/)).toBeVisible();
+
+  // A quote for them (in-app navigation, still offline).
+  await page.getByRole('link', { name: 'Quotes' }).first().click();
+  await page.getByRole('button', { name: 'New quote' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'New Quote' });
+  await sheet
+    .getByRole('combobox', { name: 'Customer' })
+    .selectOption({ label: `${name} (waiting to sync)` });
+  // Their address from the offline customer is offered as the site.
+  await expect(sheet.getByRole('combobox', { name: 'Site' })).toHaveValue(/#site:0$/);
+  await sheet.getByLabel('Title').fill(`Chain quote ${stamp}`);
+  await sheet.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByText(/the quote is saved on this phone/)).toBeVisible();
+
+  // And a job.
+  await page.getByRole('link', { name: 'Jobs' }).first().click();
+  await page.getByRole('button', { name: 'New job' }).first().click();
+  await page
+    .getByRole('combobox', { name: 'Customer' })
+    .selectOption({ label: `${name} (waiting to sync)` });
+  await page.getByLabel('What’s the job?').fill(`Chain job ${stamp}`);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByText(/the job is saved on this phone/)).toBeVisible();
+  expect((await api.get(`/customers?q=${encodeURIComponent(name)}`)).items).toHaveLength(0);
+
+  await context.setOffline(false);
+  await expect
+    .poll(
+      async () =>
+        (await api.get(`/jobs?q=${encodeURIComponent(`Chain job ${stamp}`)}`)).items.length,
+      {
+        timeout: 15_000,
+      },
+    )
+    .toBe(1);
+  const customers = (await api.get(`/customers?q=${encodeURIComponent(name)}`)).items;
+  expect(customers).toHaveLength(1);
+  const c = await api.get(`/customers/${customers[0].id}`);
+  expect(c.quotes.map((q: { title: string }) => q.title)).toEqual([`Chain quote ${stamp}`]);
+  expect(c.jobs.map((j: { title: string }) => j.title)).toEqual([`Chain job ${stamp}`]);
+  const job = await api.get(`/jobs/${c.jobs[0].id}`);
+  expect(job.siteId).toBe(c.sites[0].id);
+  const quote = await api.get(`/quotes/${c.quotes[0].id}`);
+  expect(quote.siteId).toBe(c.sites[0].id);
+});

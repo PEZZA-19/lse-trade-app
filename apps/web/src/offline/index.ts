@@ -5,7 +5,7 @@ import { api, ApiError } from '../api/client';
 import type { Entity, Fields } from './fields';
 import { pendingAdds, pendingEdits } from './overlay';
 import { idbOutboxStorage, openOfflineDb } from './idb';
-import { Outbox, type SyncSnapshot } from './outbox';
+import { Outbox, type OutboxOp, type SyncSnapshot } from './outbox';
 
 export type SaveResult = 'synced' | 'queued';
 
@@ -116,6 +116,42 @@ export function usePendingEdits(entity: Entity) {
 export function usePendingAdds(path: string) {
   const { ops } = useSync();
   return useMemo(() => pendingAdds(ops, path), [ops, path]);
+}
+
+export interface PendingCustomer {
+  /** `new:<key>`: use it as the customerId of a quote or job made before it syncs. */
+  ref: string;
+  name: string;
+  /** Its sites, as `new:<key>#site:<n>` (filled in with the real ids when it syncs). */
+  sites: { id: string; label: string | null; address: string }[];
+  state: 'waiting' | 'attention';
+}
+
+/** Customers added with no signal, not made on the server yet: quotes and jobs can be started for them. */
+export function pendingCustomers(ops: readonly OutboxOp[]): PendingCustomer[] {
+  return ops
+    .filter((o) => o.kind === 'action' && o.path === '/customers' && o.entityId.startsWith('new:'))
+    .map((o) => {
+      const c = o.changes as {
+        name?: string;
+        sites?: { label?: string | null; address: string }[];
+      };
+      return {
+        ref: o.entityId,
+        name: c.name ?? o.label,
+        sites: (c.sites ?? []).map((s, i) => ({
+          id: `${o.entityId}#site:${i}`,
+          label: s.label ?? null,
+          address: s.address,
+        })),
+        state: o.status === 'pending' ? 'waiting' : 'attention',
+      };
+    });
+}
+
+export function usePendingCustomers() {
+  const { ops } = useSync();
+  return useMemo(() => pendingCustomers(ops), [ops]);
 }
 
 /** Thrown when the edit is on the device but the server won't take it as it is. */
@@ -239,11 +275,17 @@ export async function createOrQueue<T>(
 ): Promise<CreateResult<T>> {
   const key = crypto.randomUUID();
   const path = `/${entity}s`;
-  try {
-    return { status: 'created', record: await api<T>('POST', path, body, { idempotencyKey: key }) };
-  } catch (e) {
-    if (!(e instanceof ApiError) || e.status !== 0) throw e;
-  }
+  // For a customer that's still only on this device: it must wait for that customer, in order.
+  const waitsForOther = /"new:[A-Za-z0-9-]+/.test(JSON.stringify(body));
+  if (!waitsForOther)
+    try {
+      return {
+        status: 'created',
+        record: await api<T>('POST', path, body, { idempotencyKey: key }),
+      };
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 0) throw e;
+    }
   const box = getOutbox();
   await box.enqueueAction({
     id: key,
@@ -253,6 +295,8 @@ export async function createOrQueue<T>(
     path,
     body: { ...body },
   });
+  // With signal (the customer may be about to sync), send both now, in order.
+  if (waitsForOther) void box.flush();
   return { status: 'queued' };
 }
 

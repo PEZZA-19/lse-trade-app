@@ -1,6 +1,7 @@
 import { PLACES_OF_WORK } from '@lse/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { usePendingCustomers } from '../../offline';
 import { ApiError } from '../../api/client';
 import { useCreateJob, useCustomer, useCustomers } from '../../api/hooks';
 import { QUEUED_TOAST } from '../../components/PendingCreates';
@@ -27,12 +28,14 @@ function NewJobSheetInner(props: { open: boolean; onClose: () => void; customerI
   const [title, setTitle] = useState('');
   const [place, setPlace] = useState<(typeof PLACES_OF_WORK)[number]>('sark');
   const customers = useCustomers();
-  const customer = useCustomer(customerId);
+  const waiting = usePendingCustomers();
+  const waitingPick = waiting.find((p) => p.ref === customerId);
+  const customer = useCustomer(waitingPick ? '' : customerId);
   const create = useCreateJob();
   const navigate = useNavigate();
   const toast = useToast();
   const fields = create.error instanceof ApiError ? create.error.fields : {};
-  const sites = customerId ? (customer.data?.sites ?? []) : [];
+  const sites = customerId ? (waitingPick?.sites ?? customer.data?.sites ?? []) : [];
 
   const siteId = chosenSite ?? sites[0]?.id ?? '';
 
@@ -110,6 +113,15 @@ function NewJobSheetInner(props: { open: boolean; onClose: () => void; customerI
                   {c.name}
                 </option>
               ))}
+              {waiting.length > 0 && (
+                <optgroup label="Added on this phone, waiting to sync">
+                  {waiting.map((p) => (
+                    <option key={p.ref} value={p.ref}>
+                      {p.name} (waiting to sync)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </SelectField>
             {sites.length > 0 && (
               <SelectField

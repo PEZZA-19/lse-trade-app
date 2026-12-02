@@ -91,6 +91,45 @@ const asSendError = (e: unknown): SendError => {
   };
 };
 
+/**
+ * Records made with no signal are known as `new:<key>` until the server makes them, so later
+ * offline work can point at them (a quote for a customer added offline). `new:<key>#site:<n>`
+ * means that record's n-th site. Once it's made, the server's ids are written into the waiting
+ * requests before they're sent.
+ */
+const REF = /^new:[A-Za-z0-9-]+(#site:\d+)?$/;
+
+/** Every `new:` reference in a request (body or path), without the `#site` part. */
+export function refsIn(op: Pick<OutboxOp, 'changes' | 'path'>): Set<string> {
+  const out = new Set<string>();
+  const walk = (v: unknown) => {
+    if (typeof v === 'string' && REF.test(v)) out.add(v.split('#')[0]!);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(op.changes);
+  for (const part of op.path.split('/')) walk(part);
+  return out;
+}
+
+/** Writes the server's ids in place of `ref` (and `ref#site:n`) anywhere in a value. */
+export function resolveRef(value: unknown, ref: string, record: unknown): unknown {
+  const r = record as { id?: string; sites?: { id: string }[] };
+  const swap = (v: string): string => {
+    if (v === ref) return r.id ?? v;
+    const m = v.startsWith(`${ref}#site:`) ? /#site:(\d+)$/.exec(v) : null;
+    // A site that didn't come back (shouldn't happen): leave it unset rather than guess.
+    return m ? (r.sites?.[Number(m[1])]?.id ?? '') : v;
+  };
+  if (typeof value === 'string') return swap(value);
+  if (Array.isArray(value)) return value.map((x) => resolveRef(x, ref, record));
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value).map(([k, x]) => [k, resolveRef(x, ref, record)]),
+    );
+  return value;
+}
+
 export class Outbox {
   private ops: OutboxOp[] = [];
   private loaded: Promise<void> | null = null;
@@ -280,6 +319,9 @@ export class Outbox {
     try {
       for (const op of [...this.ops]) {
         if (op.tenantId !== tenant || op.status !== 'pending' || !this.ops.includes(op)) continue;
+        // Waits for anything it points at that hasn't been made yet (e.g. its offline customer).
+        const refs = refsIn(op);
+        if (this.ops.some((o) => o !== op && refs.has(o.entityId))) continue;
         // An unresolved problem on the same record blocks later edits to it (keeps order meaningful).
         if (
           this.ops.some(
@@ -304,6 +346,7 @@ export class Outbox {
     try {
       const record = await this.opts.send(op);
       await this.remove(op);
+      if (op.entityId.startsWith('new:')) await this.resolveRefs(op.entityId, record);
       this.lastSyncedAt = (this.opts.now?.() ?? new Date()).toISOString();
       this.opts.onRecord?.(op.entity, op.entityId, record, op);
       return null;
@@ -351,6 +394,21 @@ export class Outbox {
       this.emit();
       return null;
     }
+  }
+
+  /** The record behind `ref` now exists: point the requests still waiting at its real ids. */
+  private async resolveRefs(ref: string, record: unknown) {
+    for (const o of this.ops) {
+      if (!refsIn(o).has(ref)) continue;
+      o.changes = resolveRef(o.changes, ref, record) as Fields;
+      o.path = o.path
+        .split('/')
+        .map((p) => resolveRef(p, ref, record) as string)
+        .join('/');
+      if (o.entityId === ref) o.entityId = (record as { id: string }).id;
+      await this.storage.put(o);
+    }
+    this.emit();
   }
 
   private async remove(op: OutboxOp) {

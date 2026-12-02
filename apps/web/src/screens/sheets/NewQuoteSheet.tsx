@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { usePendingCustomers } from '../../offline';
 import { ApiError } from '../../api/client';
 import { useCreateQuote, useCustomer, useCustomers } from '../../api/hooks';
 import { QUEUED_TOAST } from '../../components/PendingCreates';
@@ -19,12 +20,14 @@ function NewQuoteSheetInner(props: { open: boolean; onClose: () => void; custome
   const [chosenSite, setChosenSite] = useState<string>();
   const [title, setTitle] = useState('');
   const customers = useCustomers();
-  const customer = useCustomer(customerId);
+  const waiting = usePendingCustomers();
+  const waitingPick = waiting.find((p) => p.ref === customerId);
+  const customer = useCustomer(waitingPick ? '' : customerId);
   const create = useCreateQuote();
   const navigate = useNavigate();
   const toast = useToast();
   const fields = create.error instanceof ApiError ? create.error.fields : {};
-  const sites = customerId ? (customer.data?.sites ?? []) : [];
+  const sites = customerId ? (waitingPick?.sites ?? customer.data?.sites ?? []) : [];
 
   const siteId = chosenSite ?? sites[0]?.id ?? '';
 
@@ -102,6 +105,15 @@ function NewQuoteSheetInner(props: { open: boolean; onClose: () => void; custome
                   {c.name}
                 </option>
               ))}
+              {waiting.length > 0 && (
+                <optgroup label="Added on this phone, waiting to sync">
+                  {waiting.map((p) => (
+                    <option key={p.ref} value={p.ref}>
+                      {p.name} (waiting to sync)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </SelectField>
             {sites.length > 0 && (
               <SelectField
