@@ -202,3 +202,42 @@ describe('finding a customer', () => {
     expect(none.body.items).toHaveLength(0);
   });
 });
+
+describe('archiving a customer', () => {
+  it('hides them from the list and search, keeps everything, and restores', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    const inList = async (archived?: boolean) =>
+      (
+        await c.req(
+          'GET',
+          `/api/customers?q=${encodeURIComponent(cust.name)}${archived ? '&archived=true' : ''}`,
+        )
+      ).body.items.some((x: { id: string }) => x.id === cust.id);
+    expect(await inList()).toBe(true);
+    const a = await c.req('POST', `/api/customers/${cust.id}/archive`);
+    expect(a.status, JSON.stringify(a.body)).toBe(200);
+    expect(a.body.archivedAt).toBeTruthy();
+    expect(await inList()).toBe(false);
+    expect(await inList(true)).toBe(true);
+    // Still opens, with their sites.
+    const open = await c.req('GET', `/api/customers/${cust.id}`);
+    expect(open.status).toBe(200);
+    expect(open.body.sites.length).toBe(cust.sites.length);
+    // Archiving twice is harmless.
+    expect((await c.req('POST', `/api/customers/${cust.id}/archive`)).status).toBe(200);
+    const r = await c.req('POST', `/api/customers/${cust.id}/restore`);
+    expect(r.body.archivedAt).toBeNull();
+    expect(await inList()).toBe(true);
+  });
+
+  it('is refused for the accountant and subcontractors', async () => {
+    const c = await client();
+    const cust = await seedCustomer(c);
+    for (const role of ['accountant', 'subcontractor'] as const) {
+      const m = await member(c, role);
+      const r = await (await m.client()).req('POST', `/api/customers/${cust.id}/archive`);
+      expect(r.status, role).toBe(403);
+    }
+  });
+});

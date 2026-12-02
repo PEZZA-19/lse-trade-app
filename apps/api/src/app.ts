@@ -403,6 +403,15 @@ export function createApp(deps: AppDeps) {
     const v = ifMatch(c);
     return c.json(await c.var.tx((tx) => customers.updateCustomer(tx, c.var.auth, id, input, v)));
   });
+  for (const [path, archived] of [
+    ['archive', true],
+    ['restore', false],
+  ] as const)
+    app.post(`/api/customers/:id/${path}`, async (c) => {
+      const id = uuidParam(c);
+      assertCanEditCustomers(c.var.auth);
+      return c.json(await c.var.tx((tx) => customers.setArchived(tx, c.var.auth, id, archived)));
+    });
   app.post('/api/customers/:id/sites', async (c) => {
     const id = uuidParam(c);
     assertCanEditCustomers(c.var.auth);

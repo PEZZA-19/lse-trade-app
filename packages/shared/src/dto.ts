@@ -32,6 +32,8 @@ export interface CustomerDto {
   billingAddress: string | null;
   notes: string | null;
   markupBp: number | null;
+  /** Set when archived: hidden from lists and pickers, everything else kept. */
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
   /** Row version for conflict detection: send it back as If-Match when editing. */

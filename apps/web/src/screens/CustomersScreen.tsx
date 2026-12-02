@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { PendingCreates } from '../components/PendingCreates';
 import { useCustomers } from '../api/hooks';
 import { IconCustomers, IconMail, IconPhone, IconPlus } from '../components/icons';
@@ -28,21 +29,29 @@ export function CustomersScreen() {
   const [adding, setAdding] = useState(false);
   const [waiting, setWaiting] = useState<{ ref: string; name: string } | null>(null);
   const [start, setStart] = useState<{ ref: string; kind: 'quote' | 'job' } | null>(null);
-  const customers = useCustomers(q);
+  // ?archived=1: the customers put away with Archive (restore them from their page).
+  const archived = useSearchParams()[0].get('archived') === '1';
+  const customers = useCustomers(q, archived);
   const items = customers.data?.items ?? [];
 
   return (
     <Page
-      title="Customers"
-      back={{ label: 'More', to: '/more' }}
+      title={archived ? 'Archived Customers' : 'Customers'}
+      back={archived ? { label: 'Customers', to: '/customers' } : { label: 'More', to: '/more' }}
       actions={
-        <IconButton label="Add customer" onClick={() => setAdding(true)}>
-          <IconPlus />
-        </IconButton>
+        archived ? undefined : (
+          <IconButton label="Add customer" onClick={() => setAdding(true)}>
+            <IconPlus />
+          </IconButton>
+        )
       }
     >
-      <SearchField value={search} onChange={setSearch} placeholder="Search name, phone or email" />
-      <PendingCreates kind="customer" onOpen={setWaiting} />
+      <SearchField
+        value={search}
+        onChange={setSearch}
+        placeholder="Search name, phone, email or address"
+      />
+      {!archived && <PendingCreates kind="customer" onOpen={setWaiting} />}
       {waiting && (
         <Sheet open title={waiting.name} onClose={() => setWaiting(null)} cancelLabel="Close">
           <p className="sheet__text">
@@ -86,7 +95,13 @@ export function CustomersScreen() {
           action={<Button onClick={() => customers.refetch()}>Try again</Button>}
         />
       ) : items.length === 0 ? (
-        q ? (
+        archived && !q ? (
+          <EmptyState
+            icon={<IconCustomers />}
+            title="No archived customers"
+            message="Customers you archive are kept here, with all their jobs and invoices."
+          />
+        ) : q ? (
           <EmptyState
             icon={<IconCustomers />}
             title="No matches"
@@ -141,6 +156,11 @@ export function CustomersScreen() {
             })}
           </List>
         </Section>
+      )}
+      {!archived && !q && (
+        <p className="list-link">
+          <Link to="/customers?archived=1">Archived Customers</Link>
+        </p>
       )}
       <NewCustomerSheet open={adding} onClose={() => setAdding(false)} />
     </Page>

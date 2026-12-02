@@ -871,8 +871,9 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
 
   if (a === 'customers') {
     if (method === 'GET' && !id) {
+      const archived = query.get('archived') === 'true';
       const items = db!.customers
-        .filter((c) => matches(q, c.name, c.email, c.phone))
+        .filter((c) => !!c.archivedAt === archived && matches(q, c.name, c.email, c.phone))
         .sort((x, y) => x.name.localeCompare(y.name, 'en', { sensitivity: 'base' }));
       return { items, total: items.length };
     }
@@ -886,6 +887,7 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
         billingAddress: input.billingAddress,
         notes: input.notes,
         markupBp: input.markupBp,
+        archivedAt: null,
         createdAt: now(),
         updatedAt: now(),
         version: 1,
@@ -925,6 +927,11 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
         ),
       );
       touch(c);
+      return customerDetail(c);
+    }
+    if (method === 'POST' && (sub === 'archive' || sub === 'restore')) {
+      c.archivedAt = sub === 'archive' ? now() : null;
+      save();
       return customerDetail(c);
     }
     if (method === 'POST' && sub === 'sites') {

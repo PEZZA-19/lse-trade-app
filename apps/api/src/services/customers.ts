@@ -25,6 +25,7 @@ interface CustomerRow {
   billingAddress: string | null;
   notes: string | null;
   markupBp: number | null;
+  archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   version: number;
@@ -38,6 +39,7 @@ const toCustomer = (r: CustomerRow): CustomerDto => ({
   billingAddress: r.billingAddress,
   notes: r.notes,
   markupBp: r.markupBp,
+  archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
   createdAt: isoNN(r.createdAt),
   updatedAt: isoNN(r.updatedAt),
   version: r.version,
@@ -59,7 +61,7 @@ export const toSite = (r: {
 
 const CONTACT_COLS = 'id, customer_id, site_id, name, role, email, phone, notes';
 const COLS =
-  'id, name, email, phone, billing_address, notes, markup_bp, created_at, updated_at, version';
+  'id, name, email, phone, billing_address, notes, markup_bp, archived_at, created_at, updated_at, version';
 
 export async function listCustomers(
   tx: Tx,
@@ -68,12 +70,14 @@ export async function listCustomers(
   const pattern = query.q ? `%${query.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
   const where = pattern
     ? // Also finds a customer by one of their sites' addresses or names, or a contact's name.
-      tx`archived_at IS NULL AND (name ILIKE ${pattern} OR email ILIKE ${pattern} OR phone ILIKE ${pattern}
+      tx`archived_at IS ${query.archived ? tx`NOT NULL` : tx`NULL`} AND (name ILIKE ${pattern} OR email ILIKE ${pattern} OR phone ILIKE ${pattern}
           OR EXISTS (SELECT 1 FROM sites s WHERE s.customer_id = customers.id
                        AND (s.address ILIKE ${pattern} OR s.label ILIKE ${pattern}))
           OR EXISTS (SELECT 1 FROM contacts p WHERE p.customer_id = customers.id
                        AND p.name ILIKE ${pattern}))`
-    : tx`archived_at IS NULL`;
+    : query.archived
+      ? tx`archived_at IS NOT NULL`
+      : tx`archived_at IS NULL`;
   const rows = await tx<(CustomerRow & { total: number })[]>`
     SELECT ${tx.unsafe(COLS)}, count(*) OVER ()::int AS total
       FROM customers WHERE ${where}
@@ -159,6 +163,25 @@ export async function updateCustomer(
     if (r.count === 0) throw notFound('Customer');
     await audit(tx, auth, 'update', 'customer', id, { fields: Object.keys(patch) });
   }
+  return getCustomer(tx, id, auth);
+}
+
+/**
+ * Archive (hide from lists and pickers) or restore a customer. Their jobs, quotes, invoices and
+ * credit are untouched, and anything already linked to them still opens.
+ */
+export async function setArchived(
+  tx: Tx,
+  auth: Auth,
+  id: string,
+  archived: boolean,
+): Promise<CustomerDetailDto> {
+  const r = await tx`
+    UPDATE customers SET archived_at = ${archived ? tx`now()` : null}
+     WHERE id = ${id} AND (archived_at IS NULL) = ${archived}`;
+  const [exists] = await tx`SELECT 1 FROM customers WHERE id = ${id}`;
+  if (!exists) throw notFound('Customer');
+  if (r.count) await audit(tx, auth, archived ? 'archive' : 'restore', 'customer', id, {});
   return getCustomer(tx, id, auth);
 }
 

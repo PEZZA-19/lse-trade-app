@@ -73,7 +73,8 @@ export const keys = {
   settings: ['settings'] as const,
   readiness: ['readiness'] as const,
   me: ['me'] as const,
-  customers: (q?: string) => ['customers', q ?? ''] as const,
+  customers: (q?: string, archived = false) =>
+    archived ? (['customers', q ?? '', 'archived'] as const) : (['customers', q ?? ''] as const),
   customer: (id: string) => ['customer', id] as const,
   quotes: (status?: QuoteStatus, q?: string) => ['quotes', status ?? 'all', q ?? ''] as const,
   quote: (id: string) => ['quote', id] as const,
@@ -187,11 +188,16 @@ export function useAccess(): Access & { ready: boolean } {
   return { ...a, ready: true };
 }
 
-export const useCustomers = (q?: string) =>
+export const useCustomers = (q?: string, archived = false) =>
   useQuery({
-    queryKey: keys.customers(q),
+    queryKey: keys.customers(q, archived),
     queryFn: ({ signal }) =>
-      api<Page<CustomerDto>>('GET', `/customers${qs({ q, limit: 200 })}`, undefined, { signal }),
+      api<Page<CustomerDto>>(
+        'GET',
+        `/customers${qs({ q, limit: 200, archived: archived ? 'true' : undefined })}`,
+        undefined,
+        { signal },
+      ),
     placeholderData: keepPreviousData,
   });
 

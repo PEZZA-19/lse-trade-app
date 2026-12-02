@@ -5,8 +5,12 @@ import {
   type ContactDto,
   type SiteDto,
 } from '@lse/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router';
+import { api } from '../api/client';
+import { Sheet } from '../components/Sheet';
+import { useToast } from '../components/Toast';
 import { useCustomer, useMe } from '../api/hooks';
 import { usePendingEdits, useSync } from '../offline';
 import { overlayParts, SYNC_STATE_LABEL, type SyncState } from '../offline/overlay';
@@ -40,6 +44,16 @@ export function CustomerScreen() {
   const [sheet, setSheet] = useState<'quote' | 'job' | 'site' | 'contact' | 'edit' | null>(null);
   const [editSite, setEditSite] = useState<SiteDto | null>(null);
   const [editContact, setEditContact] = useState<ContactDto | null>(null);
+  const [archiving, setArchiving] = useState(false);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const archive = useMutation({
+    mutationFn: (to: 'archive' | 'restore') => api<unknown>('POST', `/customers/${id}/${to}`),
+    onSuccess: (r) => {
+      qc.setQueryData(['customer', id], r);
+      void qc.invalidateQueries({ queryKey: ['customers'] });
+    },
+  });
   const close = () => setSheet(null);
   const role = useMe().data?.role;
   // The accountant reads; subcontractors only see their jobs (the API refuses both).
@@ -88,6 +102,8 @@ export function CustomerScreen() {
           <span className="save-status save-status--pending">
             {SYNC_STATE_LABEL[pending.state]}
           </span>
+        ) : c.archivedAt ? (
+          <Pill tone="grey">Archived</Pill>
         ) : undefined
       }
       back={{ label: 'Customers', to: '/customers' }}
@@ -310,6 +326,65 @@ export function CustomerScreen() {
             ))}
           </List>
         </Section>
+      )}
+
+      {canEdit && (
+        <Section
+          footer={
+            c.archivedAt
+              ? 'Archived: hidden from the customer list and pickers. Their jobs, quotes and invoices are kept.'
+              : undefined
+          }
+        >
+          <List>
+            <li>
+              {c.archivedAt ? (
+                <ButtonRow
+                  onClick={() =>
+                    archive.mutate('restore', {
+                      onSuccess: () => toast.show(`${c.name} restored`),
+                      onError: (e) => toast.show(e.message, { tone: 'error' }),
+                    })
+                  }
+                  title={<span className="row-action">Restore Customer</span>}
+                />
+              ) : (
+                <ButtonRow
+                  onClick={() => setArchiving(true)}
+                  title={<span className="destructive-text">Archive Customer…</span>}
+                />
+              )}
+            </li>
+          </List>
+        </Section>
+      )}
+      {archiving && (
+        <Sheet open title="Archive Customer" onClose={() => setArchiving(false)}>
+          <p className="sheet__text">
+            Archive {c.name}? They’re hidden from the customer list and from New Quote and New Job.
+            Their jobs, quotes, invoices and credit are kept, and you can restore them any time from
+            Customers › Archived Customers.
+          </p>
+          {archive.error && (
+            <p className="field-error" role="alert">
+              {archive.error.message}
+            </p>
+          )}
+          <div className="button-stack">
+            <Button
+              variant="destructive"
+              block
+              loading={archive.isPending}
+              onClick={() =>
+                archive.mutate('archive', {
+                  onSuccess: () => (setArchiving(false), toast.show(`${c.name} archived`)),
+                })
+              }
+            >
+              Archive {c.name}
+            </Button>
+          </div>
+        </Sheet>
       )}
 
       {sheet === 'edit' && <EditCustomerSheet customer={c} onClose={close} />}
