@@ -130,6 +130,11 @@ html {
   min-height: var(--tap);
   gap: var(--space-2);
 }
+@media (min-width: 900px) {
+  .page__back--phone {
+    display: none !important;
+  }
+}
 .page__back {
   display: inline-flex;
   align-items: center;

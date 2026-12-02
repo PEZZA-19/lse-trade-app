@@ -28,6 +28,7 @@ export function CustomersScreen() {
   return (
     <Page
       title="Customers"
+      back={{ label: 'More', to: '/more' }}
       actions={
         <IconButton label="Add customer" onClick={() => setAdding(true)}>
           <IconPlus />

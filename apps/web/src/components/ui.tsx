@@ -29,7 +29,8 @@ export function Page(props: {
         {props.back && (
           <button
             type="button"
-            className="page__back"
+            // "‹ More" only on phones: the desktop sidebar already lists every More page.
+            className={props.back.to === '/more' ? 'page__back page__back--phone' : 'page__back'}
             onClick={() => (props.back?.to ? navigate(props.back.to) : navigate(-1))}
           >
             <IconChevronLeft width={20} height={20} />

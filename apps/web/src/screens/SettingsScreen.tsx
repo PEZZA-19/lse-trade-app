@@ -157,7 +157,7 @@ export function formToPatch(f: Form): { patch: SettingsUpdate; errors: Record<st
 export function SettingsScreen() {
   const settings = useSettings();
   return (
-    <Page title="Settings">
+    <Page title="Settings" back={{ label: 'More', to: '/more' }}>
       {settings.data ? (
         // Remount the form when the saved settings change identity (e.g. after reload).
         <SettingsForm initial={settings.data} />
