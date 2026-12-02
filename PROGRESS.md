@@ -1234,8 +1234,47 @@ Later in session 9:
 - **My Time** (7f09a68): More › My Time shows your own hours week by week (per day and week
   totals, overnight entries split by day), for everyone including subcontractors. No money.
 
+- **Jobs › Mine** (388e53d): a fourth filter, active jobs you're assigned to. My Time says when
+  your timer is still running (it's added when you stop it).
+- **Repeat Job…** (fab1d6d): on any job (for people who can edit jobs), a new job with the same
+  customer, site, title, notes and place, new number, Unassigned. Handy for annual PAT testing.
+- **Quotes to chase on Today** (2d573e6): quotes sent 7 or more days ago with no answer, oldest
+  first (top three). Quote lists now carry when the current revision was sent.
+- **Customer Sign-off** (6d00713): on a job's Photos, the customer signs on the screen and gives
+  their name; it's saved as a picture with the job's photos ("Signed off by …, date"), so it
+  works with no signal like a photo. Checked with real touch events on the iPhone size.
+- **Ready to invoice on Today** (db514e9): jobs at To Invoice, for people with Accounts.
+- **Long customers** (2bf986c): a customer's page shows the newest five quotes and jobs, with
+  "Show All N" for the rest.
+- **Team Time** (3d832ab): More › Team Time (owner and anyone with Accounts): everyone's hours on
+  jobs for the week (people with none show "None"), tap a person for their entries on the same
+  week. API `GET /api/team-time`, `GET /api/my-time?userId=` (403 for others). No money.
+- **Customer notes on the job page** (568ee7a), beside the site's access notes.
+- **Accessibility pass** (36260bc, 0674954): an automatic check (axe, WCAG 2.1 A/AA) over 23
+  screens plus a job, customer, quote, invoice and bill, in light and dark. Fixed what it found:
+  text on tinted pills and buttons now uses darker (light mode) or lighter (dark mode) "ink"
+  colours; dark-mode blue buttons are a deeper blue so white text reads (5.3:1, was 3.6:1); the
+  desktop sidebar's selected item is a tinted pill; calendar, stage picker and bank buttons are
+  named the way they read (for voice control); rows in summary lists are proper list items (so
+  they get separators too); the link in an invoice's subtitle is underlined.
+- **Faster start** (778a7a3): the office screens (books, reports, bills, settings, pricing, team
+  time) load on first use; the main bundle went from 249 to 208 KB gzipped. All still in the
+  offline cache. Possible next step: split more (the PDF reader is already separate).
+
 Defaults chosen this session (reversible; Joe to confirm):
 
 - Q50: warn about double bookings but allow them.
 - Q51 (new): accountants and subcontractors can't edit customers, sites, contacts or job details
   (stage changes still allowed); field workers can edit them but not a customer's markup.
+- Only the person who wrote a note can correct it (the owner can still delete any note).
+- Archive / Restore a customer: anyone who can edit customers.
+- The Overdue tile on Today shows only when something is overdue.
+- My Time: everyone, including subcontractors. "Mine" = active jobs I'm assigned to.
+- Q52 (new): Team Time (other people's hours) for the owner and anyone with Accounts access. The
+  office preset includes Accounts, so office staff see it too; field workers and subcontractors
+  don't.
+- Q53 (new): "Quotes to chase" after 7 days. A different number, or a per-customer setting?
+- Q54 (new): Customer sign-off wording is "Hand the phone over: the customer signs below to say
+  job N is finished." Does Joe want different words (e.g. a satisfaction statement), and should a
+  sign-off move the job to To Invoice?
+- Q27 is done (f23f933): quotes and jobs for a customer added with no signal.

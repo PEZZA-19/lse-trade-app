@@ -801,7 +801,7 @@ select.field__input {
   z-index: 30;
   padding: calc(var(--safe-top) + var(--space-2)) var(--space-4) var(--space-2);
   background: var(--orange-soft);
-  color: var(--orange);
+  color: var(--orange-ink);
   font: var(--text-footnote);
   text-align: center;
   backdrop-filter: blur(20px);
@@ -1033,7 +1033,7 @@ select.field__input {
   min-height: 36px;
   padding: var(--space-1) var(--space-4);
   background: var(--orange-soft);
-  color: var(--orange);
+  color: var(--orange-ink);
   font: var(--text-footnote);
   text-decoration: none;
 }
@@ -1445,7 +1445,7 @@ select.field__input {
 .timer-card__label {
   display: block;
   font: var(--text-caption);
-  color: var(--orange);
+  color: var(--orange-ink);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
