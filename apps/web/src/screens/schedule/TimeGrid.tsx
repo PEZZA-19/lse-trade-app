@@ -1,4 +1,3 @@
-import type { AppointmentListItemDto } from '@lse/shared';
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { stageColour } from '../../components/Stage';
 import {
@@ -11,15 +10,18 @@ import {
   snap,
   startOfDay,
 } from '../../lib/dates';
-import { layoutDay } from './layout';
+import { layoutDay, resizedEnd } from './layout';
+import type { ShownAppointment } from './pending';
 
 const HOUR_PX = 56;
 const PX_PER_MIN = HOUR_PX / 60;
 const LONG_PRESS_MS = 350;
 
-type Appt = AppointmentListItemDto;
+type Appt = ShownAppointment;
 interface Drag {
   id: string;
+  /** Move the whole appointment, or drag its bottom edge to change when it ends. */
+  mode: 'move' | 'resize';
   pointerId: number;
   x: number;
   y: number;
@@ -31,7 +33,8 @@ interface Drag {
 
 /**
  * Day or week time grid. Tap an empty slot to book; tap an appointment to open it; drag one to
- * move it (mouse: drag; touch: press and hold, then drag), snapping to 15 minutes.
+ * move it (mouse: drag; touch: press and hold, then drag), or drag its bottom edge to change when
+ * it ends, snapping to 15 minutes. The sheet does the same without dragging (keyboard, VoiceOver).
  */
 export function TimeGrid(props: {
   days: Date[];
@@ -39,6 +42,7 @@ export function TimeGrid(props: {
   onCreate: (start: Date) => void;
   onOpen: (a: Appt) => void;
   onMove: (a: Appt, startsAt: Date, endsAt: Date) => void;
+  onResize: (a: Appt, endsAt: Date) => void;
   showHeader: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -79,10 +83,11 @@ export function TimeGrid(props: {
     props.onCreate(start);
   };
 
-  const down = (a: Appt, e: PointerEvent<HTMLButtonElement>) => {
+  const down = (a: Appt, e: PointerEvent<HTMLElement>, mode: Drag['mode'] = 'move') => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const d: Drag = {
       id: a.id,
+      mode,
       pointerId: e.pointerId,
       x: e.clientX,
       y: e.clientY,
@@ -90,7 +95,10 @@ export function TimeGrid(props: {
       dMin: 0,
       dDay: 0,
     };
-    if (e.pointerType !== 'mouse')
+    // The edge handle is a deliberate grab, so it drags at once; the body waits for a long press
+    // on touch so the grid still scrolls.
+    if (mode === 'resize') d.active = e.pointerType !== 'mouse';
+    else if (e.pointerType !== 'mouse')
       d.timer = setTimeout(() => {
         if (dragRef.current?.id === a.id) setDrag({ ...dragRef.current, active: true });
         navigator.vibrate?.(10);
@@ -116,7 +124,7 @@ export function TimeGrid(props: {
       ...d,
       active: true,
       dMin: snap(dy / PX_PER_MIN),
-      dDay: props.days.length > 1 ? Math.round(dx / colWidth()) : 0,
+      dDay: d.mode === 'move' && props.days.length > 1 ? Math.round(dx / colWidth()) : 0,
     });
   };
   const up = (a: Appt, e: PointerEvent<HTMLButtonElement>) => {
@@ -126,6 +134,11 @@ export function TimeGrid(props: {
     setDrag(null);
     if (!d.active) return props.onOpen(a);
     if (d.dMin === 0 && d.dDay === 0) return;
+    if (d.mode === 'resize') {
+      const end = resizedEnd(new Date(a.startsAt), new Date(a.endsAt), d.dMin);
+      if (+end !== +new Date(a.endsAt)) props.onResize(a, end);
+      return;
+    }
     const s = addMinutes(addDays(new Date(a.startsAt), d.dDay), d.dMin);
     const len = +new Date(a.endsAt) - +new Date(a.startsAt);
     props.onMove(a, s, new Date(+s + len));
@@ -183,23 +196,30 @@ export function TimeGrid(props: {
                   {layoutDay(mine).map(({ item: a, col, cols: n }) => {
                     const s = new Date(a.startsAt);
                     const e = new Date(a.endsAt);
-                    const dragging = drag?.id === a.id && drag.active;
-                    const top = (minutesOfDay(s) + (dragging ? drag.dMin : 0)) * PX_PER_MIN;
-                    const sameDayEnd = sameDay(s, e) ? minutesOfDay(e) : 24 * 60;
+                    const active = drag?.id === a.id && drag.active ? drag : null;
+                    const dragging = active?.mode === 'move' ? active : null;
+                    const resizing = active?.mode === 'resize' ? active : null;
+                    const top = (minutesOfDay(s) + (dragging ? dragging.dMin : 0)) * PX_PER_MIN;
+                    const shownEnd = resizing ? resizedEnd(s, e, resizing.dMin) : e;
+                    const sameDayEnd = sameDay(s, shownEnd) ? minutesOfDay(shownEnd) : 24 * 60;
                     const height = Math.max(22, (sameDayEnd - minutesOfDay(s)) * PX_PER_MIN - 2);
-                    const preview = dragging ? addMinutes(addDays(s, drag.dDay), drag.dMin) : s;
-                    const previewEnd = new Date(+preview + (+e - +s));
+                    const preview = dragging
+                      ? addMinutes(addDays(s, dragging.dDay), dragging.dMin)
+                      : s;
+                    const previewEnd = dragging ? new Date(+preview + (+e - +s)) : shownEnd;
                     return (
                       <button
                         key={a.id}
                         type="button"
-                        className={`cal-event${dragging ? ' is-dragging' : ''}`}
+                        className={`cal-event${active ? ' is-dragging' : ''}${resizing ? ' is-resizing' : ''}${a.pending ? ' is-pending' : ''}`}
                         style={{
                           top,
                           height,
                           left: `${(col / n) * 100}%`,
                           width: `calc(${100 / n}% - 2px)`,
-                          transform: dragging ? `translateX(${drag.dDay * 100 * n}%)` : undefined,
+                          transform: dragging
+                            ? `translateX(${dragging.dDay * 100 * n}%)`
+                            : undefined,
                           ['--ev' as string]: stageColour(a.stage.colour),
                         }}
                         onPointerDown={(ev) => down(a, ev)}
@@ -213,16 +233,28 @@ export function TimeGrid(props: {
                             props.onOpen(a);
                           }
                         }}
-                        aria-label={`Job ${a.jobNumber}, ${a.jobTitle}, ${formatRange(a.startsAt, a.endsAt)}${a.userName ? `, ${a.userName}` : ''}`}
+                        aria-label={`Job ${a.jobNumber}, ${a.jobTitle}, ${formatRange(a.startsAt, a.endsAt)}${a.userName ? `, ${a.userName}` : ''}${a.pending ? ', waiting to sync' : ''}`}
                       >
                         <span className="cal-event__title">
                           {a.jobNumber} · {a.jobTitle}
                         </span>
-                        {height > 36 && (
+                        {(height > 36 || resizing) && (
                           <span className="cal-event__sub">
                             {formatRange(preview.toISOString(), previewEnd.toISOString())}
                             {a.userName ? ` · ${a.userName}` : ''}
                           </span>
+                        )}
+                        {height >= 30 && (
+                          // Drag the bottom edge to change when it ends (Apple Calendar style).
+                          <span
+                            className="cal-event__resize"
+                            aria-hidden
+                            data-testid="resize-handle"
+                            onPointerDown={(ev) => {
+                              ev.stopPropagation();
+                              down(a, ev, 'resize');
+                            }}
+                          />
                         )}
                       </button>
                     );

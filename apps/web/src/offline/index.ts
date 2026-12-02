@@ -1,8 +1,9 @@
 import type { JobDetailDto, JobSummaryDto, Page, QuoteDetailDto } from '@lse/shared';
 import type { QueryClient } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { api, ApiError } from '../api/client';
-import type { Fields } from './fields';
+import type { Entity, Fields } from './fields';
+import { pendingEdits } from './overlay';
 import { idbOutboxStorage, openOfflineDb } from './idb';
 import { Outbox, type SyncSnapshot } from './outbox';
 
@@ -19,14 +20,22 @@ export function initOffline(qc: QueryClient) {
     {
       send: (op) =>
         op.kind === 'action'
-          ? api<{ version: number }>('POST', op.path, op.changes, { idempotencyKey: op.id })
+          ? api<{ version: number }>(op.method ?? 'POST', op.path, op.changes, {
+              idempotencyKey: op.id,
+            })
           : api<{ version: number }>('PATCH', op.path, op.changes, {
               ifMatch: op.baseVersion,
               idempotencyKey: op.id,
             }),
       tenantId: () =>
         qc.getQueryData<{ tenantId: string | null } | null>(['session'])?.tenantId ?? null,
-      onRecord: (entity, id, record) => {
+      onRecord: (entity, id, record, op) => {
+        if (op.meta?.result === 'appointment') {
+          // A booking moved with no signal has reached the server: refresh the calendar and job.
+          void qc.invalidateQueries({ queryKey: ['appointments'] });
+          void qc.invalidateQueries({ queryKey: ['job', id] });
+          return;
+        }
         if (id.startsWith('new:')) {
           // A record created offline has now been made on the server: show it in its list.
           void qc.invalidateQueries({ queryKey: [`${entity}s`] });
@@ -37,6 +46,7 @@ export function initOffline(qc: QueryClient) {
         if (entity === 'job') {
           void qc.invalidateQueries({ queryKey: ['timer'] });
           void qc.invalidateQueries({ queryKey: ['appointments'] });
+          void qc.invalidateQueries({ queryKey: ['job-stages'] });
         }
       },
     },
@@ -77,6 +87,8 @@ const EMPTY: SyncSnapshot = {
   lastSyncedAt: null,
   stalled: null,
   ops: [],
+  // No outbox (e.g. a unit test): nothing to wait for.
+  loaded: true,
 };
 export function useSync(): SyncSnapshot {
   return useSyncExternalStore(
@@ -84,6 +96,12 @@ export function useSync(): SyncSnapshot {
     () => outbox?.getSnapshot() ?? EMPTY,
     () => EMPTY,
   );
+}
+
+/** This device's unsent edits to jobs or quotes, by id (to lay over cached lists and records). */
+export function usePendingEdits(entity: Entity) {
+  const { ops } = useSync();
+  return useMemo(() => pendingEdits(ops, entity), [ops, entity]);
 }
 
 /** Thrown when the edit is on the device but the server won't take it as it is. */
@@ -222,4 +240,42 @@ export async function createOrQueue<T>(
     body: { ...body },
   });
   return { status: 'queued' };
+}
+
+export type SentOrQueued<T> = { status: 'done'; record: T } | { status: 'queued'; opId: string };
+
+/**
+ * A change to a job's people or bookings (book, move, assign, unassign). With signal it is sent
+ * at once, so a refusal shows where the person is. With no connection it is saved on this device
+ * and sent when the signal returns, under the SAME Idempotency-Key, so a request that did reach
+ * the server is never applied twice.
+ */
+export async function sendOrQueue<T>(input: {
+  job: { id: string; number: string };
+  method: 'POST' | 'PATCH' | 'DELETE';
+  path: string;
+  body?: Fields;
+  /** Kept on the device for showing it while it waits; `result: 'appointment'` if the reply isn't a job. */
+  meta?: Record<string, unknown>;
+}): Promise<SentOrQueued<T>> {
+  const key = crypto.randomUUID();
+  try {
+    return {
+      status: 'done',
+      record: await api<T>(input.method, input.path, input.body, { idempotencyKey: key }),
+    };
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 0) throw e;
+  }
+  const op = await getOutbox().enqueueAction({
+    id: key,
+    entity: 'job',
+    entityId: input.job.id,
+    label: `Job ${input.job.number}`,
+    path: input.path,
+    method: input.method,
+    body: { ...(input.body ?? {}) },
+    meta: input.meta,
+  });
+  return { status: 'queued', opId: op.id };
 }

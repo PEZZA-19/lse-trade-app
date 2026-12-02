@@ -31,6 +31,7 @@ import {
   autoStage,
   canRenameStage,
   jobStageCreate,
+  jobStageOrder,
   jobStageUpdate,
   SYSTEM_STAGE_DEFAULTS,
   EDITABLE_SYSTEM_STAGES,
@@ -1307,6 +1308,14 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
       };
       db!.stages.push(row);
       return stageDto(row);
+    }
+    if (method === 'PUT' && id === 'order') {
+      const { ids } = parse(jobStageOrder, body);
+      const known = new Set(db!.stages.map((s) => s.id));
+      if (ids.length !== known.size || ids.some((x) => !known.has(x)))
+        fail(409, 'stages_changed', 'The stages were changed on another device. Try again.');
+      ids.forEach((x, i) => (stageRow(x).sortOrder = (i + 1) * 10));
+      return sortedStages().map(stageDto);
     }
     const row = stageRow(id!);
     if (method === 'PATCH') {

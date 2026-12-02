@@ -218,3 +218,9 @@ export const IconPrint = (p: SVGProps<SVGSVGElement>) => (
     <rect x="7" y="14" width="10" height="7" rx="1" />
   </svg>
 );
+/** Three lines: the reorder grip (SF Symbols "line.3.horizontal"). */
+export const IconGrip = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M4 8h16M4 12h16M4 16h16" />
+  </svg>
+);

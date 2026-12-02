@@ -2,6 +2,8 @@ import type { JobStageDto, JobSummaryDto, SystemStageKey } from '@lse/shared';
 import { PendingCreates } from '../components/PendingCreates';
 import { useState } from 'react';
 import { useJobs, useJobStages } from '../api/hooks';
+import { usePendingEdits } from '../offline';
+import { overlayJob, SYNC_STATE_LABEL } from '../offline/overlay';
 import {
   IconCheck,
   IconJobs,
@@ -39,7 +41,9 @@ export function JobsScreen() {
   const jobs = useJobs(filter, q);
   const stages = useJobStages();
   const { change, pendingId } = useChangeStage();
-  const items = jobs.data?.items ?? [];
+  const edits = usePendingEdits('job');
+  // Edits still on this device (e.g. a stage changed with no signal) show over the cached list.
+  const items = (jobs.data?.items ?? []).map((j) => overlayJob(j, edits.get(j.id), stages.data));
   const byKey = (k: SystemStageKey) => stages.data?.find((s) => s.systemKey === k);
   const filterStage = stages.data?.find((s) => s.id === filter);
   const isStageFilter = filter !== 'active' && filter !== 'all';
@@ -113,7 +117,7 @@ export function JobsScreen() {
       <PendingCreates kind="job" />
       {jobs.isPending ? (
         <ListSkeleton />
-      ) : jobs.isError ? (
+      ) : jobs.isError && !jobs.data ? (
         <EmptyState
           icon={<IconJobs />}
           title="Couldn’t load jobs"
@@ -172,7 +176,13 @@ export function JobsScreen() {
                       </span>
                     }
                     title={j.title}
-                    sub={[j.customerName, j.siteAddress].filter(Boolean).join(' · ')}
+                    sub={[
+                      j.customerName,
+                      j.siteAddress,
+                      j.syncState && SYNC_STATE_LABEL[j.syncState],
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                     meta={
                       pendingId === j.id ? (
                         <Pill tone="orange">Saving…</Pill>

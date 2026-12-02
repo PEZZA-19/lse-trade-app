@@ -1,7 +1,6 @@
-import type { AppointmentListItemDto } from '@lse/shared';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useAppointments, useMoveAppointment } from '../../api/hooks';
+import { useAppointments, useMembers, useMoveAppointment } from '../../api/hooks';
 import { IconChevronLeft, IconChevronRight, IconPlus } from '../../components/icons';
 import { useToast } from '../../components/Toast';
 import { Button, IconButton, Page, Segmented } from '../../components/ui';
@@ -23,6 +22,9 @@ import {
 } from '../../lib/dates';
 import { AppointmentSheet, type AppointmentSheetState } from '../sheets/AppointmentSheet';
 import { MonthGrid } from './MonthGrid';
+import { useSync } from '../../offline';
+import { filterByPerson } from './layout';
+import { overlayPending, type ShownAppointment } from './pending';
 import { TimeGrid } from './TimeGrid';
 
 type View = 'day' | 'week' | 'month';
@@ -34,7 +36,11 @@ export function ScheduleScreen() {
     ['day', 'week', 'month'].includes(params.get('view') ?? '') ? params.get('view') : 'day'
   ) as View;
   const date = fromInputs(params.get('date') ?? '', '00:00') ?? startOfDay(new Date());
-  const go = (v: View, d: Date) => setParams({ view: v, date: toDateInput(d) }, { replace: true });
+  // Whose appointments to show: everyone (''), one person, or 'none' (not given to anyone yet).
+  const who = params.get('who') ?? '';
+  const go = (v: View, d: Date, w = who) =>
+    setParams({ view: v, date: toDateInput(d), ...(w ? { who: w } : {}) }, { replace: true });
+  const members = useMembers();
   const [sheet, setSheet] = useState<AppointmentSheetState | null>(null);
   const moveAppt = useMoveAppointment();
   const toast = useToast();
@@ -47,7 +53,17 @@ export function ScheduleScreen() {
         ? [weekStart, addDays(weekStart, 7)]
         : [monthGrid(date)[0]!, addDays(monthGrid(date)[41]!, 1)];
   const appts = useAppointments(range[0], range[1]);
-  const list = appts.data ?? [];
+  const sync = useSync();
+  const nameOf = (id: string) => members.data?.find((m) => m.userId === id)?.name ?? null;
+  // This device's unsent bookings and moves are shown too, even after a reload with no signal.
+  const list = filterByPerson(overlayPending(appts.data ?? [], sync.ops, range, nameOf), who);
+  const waiting = (a: ShownAppointment) => {
+    if (!a.id.startsWith('pending:')) return false;
+    toast.show(
+      `Job ${a.jobNumber} is saved on this phone and will be booked when you’re back online. You can change it once it’s booked.`,
+    );
+    return true;
+  };
 
   const step = (n: number) =>
     go(
@@ -59,12 +75,21 @@ export function ScheduleScreen() {
           : addMonths(startOfMonth(date), n),
     );
 
-  const onMove = (a: AppointmentListItemDto, s: Date, e: Date) =>
+  const onMove = (a: ShownAppointment, s: Date, e: Date) => {
+    if (waiting(a)) return;
     moveAppt.mutate(
-      { id: a.id, startsAt: s.toISOString(), endsAt: e.toISOString() },
       {
-        onSuccess: () =>
-          toast.show(`Job ${a.jobNumber} moved to ${formatDayShort(s)}, ${formatTime(s)}`),
+        id: a.id,
+        job: { id: a.jobId, number: a.jobNumber },
+        startsAt: s.toISOString(),
+        endsAt: e.toISOString(),
+      },
+      {
+        onSuccess: (r) =>
+          toast.show(
+            `Job ${a.jobNumber} moved to ${formatDayShort(s)}, ${formatTime(s)}` +
+              (r.queued ? '. No signal: saved on this phone, will sync.' : ''),
+          ),
         onError: (err) =>
           toast.show(`Not moved. ${err.message}`, {
             tone: 'error',
@@ -72,7 +97,33 @@ export function ScheduleScreen() {
           }),
       },
     );
-  const open = (a: AppointmentListItemDto) => setSheet({ mode: 'edit', appointment: a });
+  };
+  const onResize = (a: ShownAppointment, e: Date) => {
+    if (waiting(a)) return;
+    moveAppt.mutate(
+      {
+        id: a.id,
+        job: { id: a.jobId, number: a.jobNumber },
+        startsAt: a.startsAt,
+        endsAt: e.toISOString(),
+      },
+      {
+        onSuccess: (r) =>
+          toast.show(
+            `Job ${a.jobNumber} now ends at ${formatTime(e)}` +
+              (r.queued ? '. No signal: saved on this phone, will sync.' : ''),
+          ),
+        onError: (err) =>
+          toast.show(`Not changed. ${err.message}`, {
+            tone: 'error',
+            action: { label: 'Retry', onAction: () => onResize(a, e) },
+          }),
+      },
+    );
+  };
+  const open = (a: ShownAppointment) => {
+    if (!waiting(a)) setSheet({ mode: 'edit', appointment: a });
+  };
   const create = (start: Date) => setSheet({ mode: 'create', start });
 
   const title =
@@ -121,6 +172,22 @@ export function ScheduleScreen() {
         <IconButton label={`Next ${view}`} onClick={() => step(1)}>
           <IconChevronRight />
         </IconButton>
+        <label className="cal-who">
+          <span className="visually-hidden">Show appointments for</span>
+          <select
+            value={who}
+            onChange={(e) => go(view, date, e.target.value)}
+            className={who ? 'is-filtered' : undefined}
+          >
+            <option value="">Everyone</option>
+            {(members.data ?? []).map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.name}
+              </option>
+            ))}
+            <option value="none">Not given to anyone</option>
+          </select>
+        </label>
       </div>
 
       {appts.isError && (
@@ -163,6 +230,7 @@ export function ScheduleScreen() {
           onCreate={create}
           onOpen={open}
           onMove={onMove}
+          onResize={onResize}
           showHeader={view === 'week'}
         />
       )}
@@ -173,7 +241,8 @@ export function ScheduleScreen() {
           <>
             Tap an empty time to book. Tap an appointment to change or delete it
             <span className="touch-only">; press and hold, then drag, to move it</span>
-            <span className="pointer-only">, or drag it to move</span>.
+            <span className="pointer-only">, or drag it to move</span>. Drag its bottom edge to
+            change when it ends.
           </>
         )}
       </p>

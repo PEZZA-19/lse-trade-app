@@ -1062,6 +1062,60 @@ select.field__input {
   flex: 1;
   margin-bottom: 0;
 }
+/* Whose appointments to show (Everyone / one person / not given to anyone). */
+.cal-who {
+  position: relative;
+  flex: 0 0 auto;
+}
+.cal-who select {
+  min-height: var(--tap);
+  max-width: 220px;
+  padding: 0 32px 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-fill);
+  color: var(--label);
+  font: var(--text-subhead);
+  font-weight: 600;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.cal-who select.is-filtered {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.cal-who::after {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  width: 7px;
+  height: 7px;
+  margin-top: -6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  color: var(--label-2);
+  content: '';
+  pointer-events: none;
+  transform: rotate(45deg);
+}
+.cal-who select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+@media (max-width: 600px) {
+  .cal-toolbar {
+    flex-wrap: wrap;
+  }
+  .cal-who {
+    flex: 1 0 100%;
+    order: 3;
+  }
+  .cal-who select {
+    width: 100%;
+    max-width: none;
+  }
+}
 .cal-strip {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -1213,6 +1267,44 @@ select.field__input {
   cursor: grabbing;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
   opacity: 0.92;
+}
+.cal-event.is-resizing {
+  cursor: ns-resize;
+}
+/* Bottom edge: drag to change when the appointment ends. */
+.cal-event__resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 12px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.cal-event__resize::after {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 22px;
+  height: 4px;
+  margin-left: -11px;
+  border-radius: 2px;
+  background: var(--ev);
+  content: '';
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+.cal-event:hover .cal-event__resize::after,
+.cal-event.is-resizing .cal-event__resize::after {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .cal-event__resize {
+    height: 16px;
+  }
+  .cal-event__resize::after {
+    opacity: 0.7;
+  }
 }
 .cal-event__title {
   font-weight: 600;
@@ -2774,4 +2866,57 @@ a.btn {
   .hide-phone {
     display: none;
   }
+}
+
+/* Two quiet buttons side by side under a list (Add stage · Change order). */
+.button-pair {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.button-pair > :only-child {
+  margin-left: auto;
+}
+
+/* Settings › Job stages › Change order: rows with a grip, lifted while dragged. */
+.reorder-list li {
+  position: relative;
+  background: var(--bg-elevated);
+}
+.reorder-list li.is-lifted {
+  z-index: 2;
+  border-radius: var(--radius-md, 10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.reorder-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  margin: -8px -8px -8px auto;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--label-2);
+  cursor: grab;
+  touch-action: none;
+}
+.reorder-grip:active {
+  cursor: grabbing;
+}
+.reorder-grip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Saved on this device, not yet on the server: dashed, like a draft. */
+.cal-event.is-pending {
+  border: 1.5px dashed var(--label-2);
+  border-left: 3px dashed var(--ev);
+  background: var(--bg-elevated);
+}
+.cal-event.is-pending .cal-event__sub::after {
+  content: ' · Waiting to sync';
+  font-weight: 600;
 }

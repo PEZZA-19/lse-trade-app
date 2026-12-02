@@ -149,7 +149,12 @@ describe('outbox: saved on the device first', () => {
     const { outbox, onRecord } = setup(async () => ({ version: 2, stageId: 'completed' }) as never);
     await edit(outbox, { stageId: 'completed' });
     await outbox.flush();
-    expect(onRecord).toHaveBeenCalledWith('job', 'job-1', { version: 2, stageId: 'completed' });
+    expect(onRecord).toHaveBeenCalledWith(
+      'job',
+      'job-1',
+      { version: 2, stageId: 'completed' },
+      expect.objectContaining({ entityId: 'job-1' }),
+    );
   });
 });
 
@@ -213,7 +218,7 @@ describe('outbox: conflict rules', () => {
     expect(op.status).toBe('conflict');
     await outbox.discard(op.id);
     expect(outbox.getSnapshot().ops).toHaveLength(0);
-    expect(onRecord).toHaveBeenLastCalledWith('job', 'job-1', server);
+    expect(onRecord).toHaveBeenLastCalledWith('job', 'job-1', server, expect.anything());
   });
 
   it('rule 5: business refusal (quote sent elsewhere) → "Couldn’t save" with the reason, never dropped', async () => {
@@ -312,5 +317,60 @@ describe('outbox: actions (timer start/stop)', () => {
       status: 'failed',
       error: 'Your timer is running on job 124. Stop it first.',
     });
+  });
+});
+
+describe('outbox: bookings and assignments made with no signal', () => {
+  it('keep their method and display details across a restart, and send them in order', async () => {
+    const sent: string[] = [];
+    const { outbox, make, onRecord } = setup(async (op) => {
+      sent.push(`${op.method ?? 'POST'} ${op.path}`);
+      return { version: 1 };
+    });
+    await outbox.enqueueAction({
+      entity: 'job',
+      entityId: 'job-1',
+      label: 'Job 123',
+      path: '/jobs/job-1/appointments',
+      body: { startsAt: '2026-12-02T10:00:00.000Z', endsAt: '2026-12-02T11:00:00.000Z' },
+      meta: { jobNumber: '123', jobTitle: 'Fuse board' },
+    });
+    await outbox.enqueueAction({
+      entity: 'job',
+      entityId: 'job-1',
+      label: 'Job 123',
+      path: '/appointments/a1',
+      method: 'PATCH',
+      body: { startsAt: '2026-12-02T12:00:00.000Z', endsAt: '2026-12-02T13:00:00.000Z' },
+      meta: { result: 'appointment' },
+    });
+    await outbox.enqueueAction({
+      entity: 'job',
+      entityId: 'job-1',
+      label: 'Job 123',
+      path: '/jobs/job-1/assignees/u1',
+      method: 'DELETE',
+      body: {},
+    });
+    // The app is killed before any signal: everything is still there, with its details.
+    const again = make();
+    await again.load();
+    const ops = again.getSnapshot().ops;
+    expect(ops.map((o) => o.method ?? 'POST')).toEqual(['POST', 'PATCH', 'DELETE']);
+    expect(ops[0]!.meta).toEqual({ jobNumber: '123', jobTitle: 'Fuse board' });
+    expect(ops[0]!.changes).not.toHaveProperty('jobTitle'); // display details are never sent
+    await again.flush();
+    expect(sent).toEqual([
+      'POST /jobs/job-1/appointments',
+      'PATCH /appointments/a1',
+      'DELETE /jobs/job-1/assignees/u1',
+    ]);
+    expect(again.getSnapshot().ops).toHaveLength(0);
+    // The screen is told which op each reply belongs to (a move's reply isn't a job).
+    expect(onRecord.mock.calls.map((c) => (c[3] as OutboxOp).meta?.result ?? null)).toEqual([
+      null,
+      'appointment',
+      null,
+    ]);
   });
 });

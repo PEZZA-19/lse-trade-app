@@ -30,8 +30,12 @@ export type OpEntity = Entity | 'customer';
 export interface OutboxOp {
   /** Also used as the Idempotency-Key. */
   id: string;
-  /** 'edit' (PATCH, merged, If-Match) is the default; 'action' is a one-off POST. */
+  /** 'edit' (PATCH, merged, If-Match) is the default; 'action' is a one-off request. */
   kind?: 'edit' | 'action';
+  /** HTTP method of an action (POST if not set): bookings and assignments also PATCH or DELETE. */
+  method?: 'POST' | 'PATCH' | 'DELETE';
+  /** Shown on this device while it waits (never sent), e.g. the job number and title of a booking. */
+  meta?: Record<string, unknown>;
   seq: number;
   tenantId: string;
   entity: OpEntity;
@@ -73,6 +77,8 @@ export interface SyncSnapshot {
   /** Why the last run stopped early (offline, server trouble), if it did. */
   stalled: string | null;
   ops: OutboxOp[];
+  /** True once the saved edits have been read from the device (so screens can lay them over). */
+  loaded: boolean;
 }
 
 const asSendError = (e: unknown): SendError => {
@@ -97,8 +103,10 @@ export class Outbox {
     lastSyncedAt: null,
     stalled: null,
     ops: [],
+    loaded: false,
   };
   private syncing = false;
+  private isLoaded = false;
   private lastSyncedAt: string | null = null;
   private stalled: string | null = null;
 
@@ -109,7 +117,7 @@ export class Outbox {
       /** Current business; only its edits are sent (a shared device never mixes businesses). */
       tenantId: () => string | null;
       /** Called with the server's record after an edit is confirmed or the server copy is chosen. */
-      onRecord?: (entity: OpEntity, id: string, record: unknown) => void;
+      onRecord?: (entity: OpEntity, id: string, record: unknown, op: OutboxOp) => void;
       newId?: () => string;
       now?: () => Date;
     },
@@ -120,6 +128,7 @@ export class Outbox {
   async load() {
     this.loaded ??= this.storage.all().then((ops) => {
       this.ops = ops.sort((a, b) => a.seq - b.seq);
+      this.isLoaded = true;
       this.emit();
     });
     return this.loaded;
@@ -146,6 +155,7 @@ export class Outbox {
       lastSyncedAt: this.lastSyncedAt,
       stalled: this.stalled,
       ops,
+      loaded: this.isLoaded,
     };
     for (const fn of this.listeners) fn();
   }
@@ -220,6 +230,8 @@ export class Outbox {
     body: Fields;
     /** Reuse the key of a request that may already have reached the server (no duplicates). */
     id?: string;
+    method?: OutboxOp['method'];
+    meta?: OutboxOp['meta'];
   }): Promise<OutboxOp> {
     await this.load();
     const tenantId = this.opts.tenantId();
@@ -228,6 +240,8 @@ export class Outbox {
     const op: OutboxOp = {
       id: input.id ?? this.opts.newId?.() ?? crypto.randomUUID(),
       kind: 'action',
+      ...(input.method && input.method !== 'POST' ? { method: input.method } : {}),
+      ...(input.meta ? { meta: input.meta } : {}),
       seq: Math.max(0, ...this.ops.map((o) => o.seq)) + 1,
       tenantId,
       entity: input.entity,
@@ -291,7 +305,7 @@ export class Outbox {
       const record = await this.opts.send(op);
       await this.remove(op);
       this.lastSyncedAt = (this.opts.now?.() ?? new Date()).toISOString();
-      this.opts.onRecord?.(op.entity, op.entityId, record);
+      this.opts.onRecord?.(op.entity, op.entityId, record, op);
       return null;
     } catch (e) {
       const err = asSendError(e);
@@ -366,7 +380,7 @@ export class Outbox {
     const op = this.ops.find((o) => o.id === id);
     if (!op) return;
     await this.remove(op);
-    if (op.conflict) this.opts.onRecord?.(op.entity, op.entityId, op.conflict.record);
+    if (op.conflict) this.opts.onRecord?.(op.entity, op.entityId, op.conflict.record, op);
   }
 
   /** Try a failed edit again (e.g. after fixing settings). */

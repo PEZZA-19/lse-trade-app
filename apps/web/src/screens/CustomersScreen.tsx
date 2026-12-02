@@ -38,7 +38,7 @@ export function CustomersScreen() {
       <PendingCreates kind="customer" />
       {customers.isPending ? (
         <ListSkeleton />
-      ) : customers.isError ? (
+      ) : customers.isError && !customers.data ? (
         <EmptyState
           icon={<IconCustomers />}
           title="Couldn’t load customers"

@@ -1,7 +1,10 @@
-import { formatPence, type QuoteStatus } from '@lse/shared';
+import { formatPence, type QuoteDetailDto, type QuoteStatus } from '@lse/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { PendingCreates } from '../components/PendingCreates';
 import { useState } from 'react';
-import { useQuotes } from '../api/hooks';
+import { keys, useQuotes } from '../api/hooks';
+import { usePendingEdits } from '../offline';
+import { overlayQuoteRow, SYNC_STATE_LABEL } from '../offline/overlay';
 import { IconPlus, IconQuotes } from '../components/icons';
 import {
   Button,
@@ -34,7 +37,12 @@ export function QuotesScreen() {
   const [adding, setAdding] = useState(false);
   const q = useDebounced(search.trim());
   const quotes = useQuotes(filter === 'all' ? undefined : (filter as QuoteStatus), q);
-  const items = quotes.data?.items ?? [];
+  const qc = useQueryClient();
+  const edits = usePendingEdits('quote');
+  // Edits still on this device are shown over the last synced copy (also after a reload).
+  const items = (quotes.data?.items ?? []).map((x) =>
+    overlayQuoteRow(x, edits.get(x.id), qc.getQueryData<QuoteDetailDto>(keys.quote(x.id))),
+  );
 
   return (
     <Page
@@ -50,7 +58,7 @@ export function QuotesScreen() {
       <PendingCreates kind="quote" />
       {quotes.isPending ? (
         <ListSkeleton />
-      ) : quotes.isError ? (
+      ) : quotes.isError && !quotes.data ? (
         <EmptyState
           icon={<IconQuotes />}
           title="Couldn’t load quotes"
@@ -80,7 +88,11 @@ export function QuotesScreen() {
                 <LinkRow
                   to={`/quotes/${x.id}`}
                   title={x.title}
-                  sub={`${x.displayNumber} · ${x.customerName} · ${shortDate(x.updatedAt)}`}
+                  sub={
+                    x.syncState
+                      ? `${x.displayNumber} · ${x.customerName} · ${SYNC_STATE_LABEL[x.syncState]}`
+                      : `${x.displayNumber} · ${x.customerName} · ${shortDate(x.updatedAt)}`
+                  }
                   meta={
                     <>
                       <span className="num" style={{ color: 'var(--label)' }}>

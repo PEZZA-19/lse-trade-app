@@ -10,6 +10,7 @@ import {
   appointmentUpdate,
   timerAction,
   jobStageCreate,
+  jobStageOrder,
   jobStageUpdate,
   jobUpdate,
   listQuery,
@@ -530,10 +531,13 @@ export function createApp(deps: AppDeps) {
     const userId = uuidParam(c, 'userId');
     return c.json(await c.var.tx((tx) => jobs.unassign(tx, c.var.auth, id, userId)));
   });
+  // Booking can be queued offline: a replay with the same Idempotency-Key books it only once.
   app.post('/api/jobs/:id/appointments', async (c) => {
     const id = uuidParam(c);
     const input = parse(appointmentCreate, await jsonBody(c.req));
-    return c.json(await c.var.tx((tx) => jobs.createAppointment(tx, c.var.auth, id, input)), 201);
+    return createdOnce(c, `appointment:${id}:${JSON.stringify(input)}`, (tx) =>
+      jobs.createAppointment(tx, c.var.auth, id, input),
+    );
   });
   app.delete('/api/appointments/:id', async (c) => {
     const id = uuidParam(c);
@@ -587,6 +591,10 @@ export function createApp(deps: AppDeps) {
   app.post('/api/job-stages', async (c) => {
     const input = parse(jobStageCreate, await jsonBody(c.req));
     return c.json(await c.var.tx((tx) => stages.createStage(tx, c.var.auth, input)), 201);
+  });
+  app.put('/api/job-stages/order', async (c) => {
+    const input = parse(jobStageOrder, await jsonBody(c.req));
+    return c.json(await c.var.tx((tx) => stages.reorderStages(tx, c.var.auth, input)));
   });
   app.patch('/api/job-stages/:id', async (c) => {
     const id = uuidParam(c);

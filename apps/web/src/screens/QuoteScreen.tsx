@@ -40,6 +40,7 @@ import {
 import { LINE_KIND_LABEL, QUOTE_STATUS } from '../lib/status';
 import { useSerialSave } from '../lib/useSerialSave';
 import { useSync } from '../offline';
+import { pendingEdits } from '../offline/overlay';
 import { quoteLinesToInput } from '../offline/fields';
 import { LineSheet } from './sheets/LineSheet';
 import { KitLineSheet, KitPickerSheet, componentsSummary } from './sheets/KitSheets';
@@ -51,7 +52,9 @@ const toInput = quoteLinesToInput;
 export function QuoteScreen() {
   const { id = '' } = useParams();
   const quote = useQuote(id);
-  if (quote.isPending)
+  // Wait for this device's saved edits, so the editor starts from them (not the older server copy).
+  const outboxReady = useSync().loaded;
+  if (quote.isPending || !outboxReady)
     return (
       <Page title="" back={{ label: 'Quotes', to: '/quotes' }}>
         <ListSkeleton rows={4} />
@@ -95,10 +98,17 @@ function QuoteEditor({ quote: q }: { quote: QuoteDetailDto }) {
   const editable = q.status === 'draft';
   const labourRate = me.data?.tenant.labourRatePence ?? 4500;
 
-  // Local copy so edits feel instant; the server copy stays the source of truth.
-  const [lines, setLines] = useState<QuoteLineInput[]>(() => toInput(q));
-  const [title, setTitle] = useState(q.title);
-  const [notes, setNotes] = useState(q.current.notes ?? '');
+  // Local copy so edits feel instant; the server copy stays the source of truth. Edits still
+  // waiting on this device (e.g. made with no signal before a reload) are the starting point, so
+  // the next edit builds on them instead of quietly replacing them.
+  const [waiting] = useState(() => pendingEdits(sync.ops, 'quote').get(q.id)?.changes ?? {});
+  const [lines, setLines] = useState<QuoteLineInput[]>(() =>
+    Array.isArray(waiting.lines) ? (waiting.lines as QuoteLineInput[]) : toInput(q),
+  );
+  const [title, setTitle] = useState(typeof waiting.title === 'string' ? waiting.title : q.title);
+  const [notes, setNotes] = useState(
+    'notes' in waiting ? String(waiting.notes ?? '') : (q.current.notes ?? ''),
+  );
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [kitEditing, setKitEditing] = useState<number | null>(null);
   const [addingKit, setAddingKit] = useState(false);

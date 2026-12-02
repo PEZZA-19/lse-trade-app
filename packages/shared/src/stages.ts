@@ -141,6 +141,25 @@ export const jobStageUpdate = z
   .partial();
 export type JobStageUpdate = z.input<typeof jobStageUpdate>;
 
+/** Settings › Job stages › drag to reorder: every stage's id, in the new order. */
+export const jobStageOrder = z.object({
+  ids: z
+    .array(z.uuid())
+    .min(1)
+    .max(100)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each stage once'),
+});
+export type JobStageOrder = z.input<typeof jobStageOrder>;
+
+/** Moves one item of a list from one place to another (drag or keyboard reorder). */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+  const out = [...list];
+  if (from < 0 || from >= out.length) return out;
+  const [item] = out.splice(from, 1);
+  out.splice(Math.max(0, Math.min(out.length, to)), 0, item as T);
+  return out;
+}
+
 export const appointmentCreate = z
   .object({
     startsAt: z.iso.datetime({ offset: true }),

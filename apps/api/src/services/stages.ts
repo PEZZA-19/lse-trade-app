@@ -1,4 +1,4 @@
-import type { jobStageCreate, jobStageUpdate } from '@lse/shared';
+import type { jobStageCreate, jobStageOrder, jobStageUpdate } from '@lse/shared';
 import {
   autoStage,
   canRenameStage,
@@ -106,6 +106,32 @@ export async function updateStage(
     await audit(tx, auth, 'update', 'job_stage', id, { fields: Object.keys(patch) });
   }
   return getStage(tx, id);
+}
+
+/**
+ * Drag to reorder in Settings: the list must name every stage exactly once (so a stale screen
+ * can't drop one), and they're renumbered 10, 20, 30… Order only; nothing else changes.
+ */
+export async function reorderStages(
+  tx: Tx,
+  auth: Auth,
+  input: z.output<typeof jobStageOrder>,
+): Promise<JobStageDto[]> {
+  ownerOnly(auth);
+  const current = await listStages(tx);
+  const known = new Set(current.map((s) => s.id));
+  if (input.ids.length !== known.size || input.ids.some((id) => !known.has(id)))
+    throw conflict(
+      'stages_changed',
+      'The stages were changed on another device. Pull to refresh and try again.',
+    );
+  const orders = input.ids.map((_, i) => (i + 1) * 10);
+  await tx`
+    UPDATE job_stages s SET sort_order = v.ord
+      FROM unnest(${input.ids}::uuid[], ${orders}::int[]) AS v(id, ord)
+     WHERE s.id = v.id AND s.sort_order IS DISTINCT FROM v.ord`;
+  await audit(tx, auth, 'reorder', 'job_stage', input.ids[0]!, { ids: input.ids });
+  return listStages(tx);
 }
 
 export async function deleteStage(tx: Tx, auth: Auth, id: string) {

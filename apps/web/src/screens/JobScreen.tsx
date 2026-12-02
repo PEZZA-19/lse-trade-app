@@ -20,6 +20,8 @@ import { PhotosSection } from './job/PhotosSection';
 import { useParams } from 'react-router';
 import { canSee } from '@lse/shared';
 import { useAccess, useJob, useJobStages, useMembers, usePricesVisible } from '../api/hooks';
+import { usePendingEdits } from '../offline';
+import { overlayJob, SYNC_STATE_LABEL } from '../offline/overlay';
 import { StageDot, StagePicker, StagePill, useChangeStage } from '../components/Stage';
 import { formatDateTime } from './syncFormat';
 import { IconCalendar, IconJobs, IconQuotes } from '../components/icons';
@@ -32,6 +34,7 @@ import {
   List,
   ListSkeleton,
   Page,
+  Pill,
   Section,
   StaticRow,
 } from '../components/ui';
@@ -50,6 +53,7 @@ export function JobScreen() {
   const [assigning, setAssigning] = useState(false);
   const [booking, setBooking] = useState<AppointmentSheetState | null>(null);
   const { change, pendingId, set } = useChangeStage();
+  const edit = usePendingEdits('job').get(id);
 
   if (job.isPending)
     return (
@@ -68,7 +72,8 @@ export function JobScreen() {
         />
       </Page>
     );
-  const j = job.data;
+  // Edits still on this device show over the cached copy (also after a reload with no signal).
+  const j = overlayJob(job.data, edit, stages.data);
   const quoted = j.lines.filter((l) => l.source === 'quote');
   const pending = pendingId === j.id ? set.variables?.stage : undefined;
   // The job's own stage is always listed, even before the stage list has loaded.
@@ -83,7 +88,15 @@ export function JobScreen() {
           style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
         >
           <StagePill stage={pending ?? j.stage} />
-          {pending && <span className="save-status save-status--pending">Saving…</span>}
+          {pending ? (
+            <span className="save-status save-status--pending">Saving…</span>
+          ) : (
+            j.syncState && (
+              <span className="save-status save-status--pending">
+                {SYNC_STATE_LABEL[j.syncState]}
+              </span>
+            )
+          )}
         </div>
         <div className="hero__meta">
           {[j.customerName, j.site?.address, PLACE[j.placeOfWork]].filter(Boolean).join(' · ')}
@@ -163,33 +176,61 @@ export function JobScreen() {
 
       <Section header="Appointments">
         <List label="Appointments">
-          {j.appointments.map((a) => (
-            <li key={a.id}>
-              <ButtonRow
-                onClick={() =>
-                  setBooking({
-                    mode: 'edit',
-                    appointment: { ...a, jobNumber: j.number, jobTitle: j.title },
-                  })
-                }
-                lead={
+          {j.appointments.map((a) =>
+            a.id.startsWith('pending:') ? (
+              // Booked with no signal: on this phone, booked on the server when it's back.
+              <li key={a.id}>
+                <StaticRow>
                   <IconCalendar
                     width={22}
                     height={22}
-                    color="var(--accent)"
+                    color="var(--label-2)"
                     style={{ marginRight: 12 }}
+                    aria-hidden
                   />
-                }
-                title={formatDayShort(new Date(a.startsAt))}
-                sub={`${formatRange(a.startsAt, a.endsAt)}${a.userId ? ` · ${memberName(a.userId)}` : ''}`}
-                chevron
-              />
-            </li>
-          ))}
+                  <span className="row__main">
+                    <span className="row__title">{formatDayShort(new Date(a.startsAt))}</span>
+                    <span className="row__sub">
+                      {formatRange(a.startsAt, a.endsAt)}
+                      {a.userId ? ` · ${memberName(a.userId)}` : ''} · Saved on this phone
+                    </span>
+                  </span>
+                  <span className="row__meta">
+                    <Pill tone="orange">Waiting</Pill>
+                  </span>
+                </StaticRow>
+              </li>
+            ) : (
+              <li key={a.id}>
+                <ButtonRow
+                  onClick={() =>
+                    setBooking({
+                      mode: 'edit',
+                      appointment: { ...a, jobId: j.id, jobNumber: j.number, jobTitle: j.title },
+                    })
+                  }
+                  lead={
+                    <IconCalendar
+                      width={22}
+                      height={22}
+                      color="var(--accent)"
+                      style={{ marginRight: 12 }}
+                    />
+                  }
+                  title={formatDayShort(new Date(a.startsAt))}
+                  sub={`${formatRange(a.startsAt, a.endsAt)}${a.userId ? ` · ${memberName(a.userId)}` : ''}`}
+                  chevron
+                />
+              </li>
+            ),
+          )}
           <li>
             <ButtonRow
               onClick={() =>
-                setBooking({ mode: 'create', jobId: j.id, jobLabel: `job ${j.number}` })
+                setBooking({
+                  mode: 'create',
+                  job: { id: j.id, number: j.number, title: j.title },
+                })
               }
               title={<span style={{ color: 'var(--accent)' }}>Book appointment…</span>}
             />

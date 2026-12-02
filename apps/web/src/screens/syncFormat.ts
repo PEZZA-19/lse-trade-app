@@ -12,8 +12,12 @@ const CREATED: Record<string, string> = {
   '/jobs': 'New job',
 };
 /** What a queued one-off action was, in words. */
-export function describeAction(path: string): string {
+export function describeAction(path: string, method: string = 'POST'): string {
   if (path.endsWith('/timer/start')) return 'Timer started';
   if (path.endsWith('/timer/stop')) return 'Timer stopped';
+  if (/^\/jobs\/[^/]+\/appointments$/.test(path)) return 'Appointment booked';
+  if (/^\/appointments\/[^/]+$/.test(path) && method === 'PATCH') return 'Appointment moved';
+  if (/^\/jobs\/[^/]+\/assignees/.test(path))
+    return method === 'DELETE' ? 'Person taken off the job' : 'Person assigned';
   return CREATED[path] ?? 'Change';
 }

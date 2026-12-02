@@ -15,16 +15,20 @@ import { Button, List, Section, SelectField, TextField } from '../../components/
 import { addMinutes, formatDayShort, fromInputs, toDateInput, toTimeInput } from '../../lib/dates';
 
 export type AppointmentSheetState =
-  | { mode: 'create'; jobId?: string; jobLabel?: string; start?: Date }
+  | { mode: 'create'; job?: { id: string; number: string; title: string }; start?: Date }
   | {
       mode: 'edit';
       appointment: Pick<
         AppointmentListItemDto,
-        'id' | 'jobNumber' | 'jobTitle' | 'startsAt' | 'endsAt' | 'userId'
+        'id' | 'jobId' | 'jobNumber' | 'jobTitle' | 'startsAt' | 'endsAt' | 'userId'
       >;
     };
 
-/** Book (from a job or an empty slot), move, reassign or delete an appointment. */
+/**
+ * Book (from a job or an empty slot), move, reassign or delete an appointment. Booking, moving
+ * and reassigning work with no signal (saved on this device, sent when it's back); deleting
+ * needs a connection.
+ */
 export function AppointmentSheet(props: {
   state: AppointmentSheetState | null;
   onClose: () => void;
@@ -39,7 +43,7 @@ function Inner({ state, onClose }: { state: AppointmentSheetState; onClose: () =
     : (state.mode === 'create' && state.start) || nextHour();
   const initialEnd = editing ? new Date(editing.endsAt) : addMinutes(initialStart, 120);
   const session = useSession();
-  const [jobId, setJobId] = useState(state.mode === 'create' ? (state.jobId ?? '') : '');
+  const [jobId, setJobId] = useState(state.mode === 'create' ? (state.job?.id ?? '') : '');
   const [date, setDate] = useState(toDateInput(initialStart));
   const [start, setStart] = useState(toTimeInput(initialStart));
   const [end, setEnd] = useState(toTimeInput(initialEnd));
@@ -52,7 +56,7 @@ function Inner({ state, onClose }: { state: AppointmentSheetState; onClose: () =
   const move = useMoveAppointment();
   const remove = useDeleteAppointment();
   const toast = useToast();
-  const needsJob = state.mode === 'create' && !state.jobId;
+  const needsJob = state.mode === 'create' && !state.job;
 
   const startsAt = fromInputs(date, start);
   const endsAt = fromInputs(date, end);
@@ -70,35 +74,48 @@ function Inner({ state, onClose }: { state: AppointmentSheetState; onClose: () =
       endsAt: endsAt!.toISOString(),
       userId: userId || null,
     };
+    const when = `${formatDayShort(startsAt!)}, ${start}`;
     if (editing)
       move.mutate(
-        { id: editing.id, ...input },
+        { id: editing.id, job: { id: editing.jobId, number: editing.jobNumber }, ...input },
         {
-          onSuccess: () => (
-            toast.show(`Moved to ${formatDayShort(startsAt!)}, ${start}`),
+          onSuccess: (r) => (
+            toast.show(
+              r.queued
+                ? `No signal: the move to ${when} is saved on this phone and will sync.`
+                : `Moved to ${when}`,
+            ),
             onClose()
           ),
         },
       );
-    else
+    else {
+      const picked =
+        state.mode === 'create' && state.job
+          ? state.job
+          : (jobs.data?.items ?? []).find((j) => j.id === jobId);
+      if (!picked) return;
       create.mutate(
-        { jobId, ...input },
+        { job: { id: picked.id, number: picked.number, title: picked.title }, ...input },
         {
-          onSuccess: (j) => {
+          onSuccess: (r) => {
             toast.show(
-              `Job ${j.number} booked for ${formatDayShort(startsAt!)}, ${start}` +
-                (j.stage.systemKey === 'scheduled' ? ' · Booked in' : ''),
+              r.queued
+                ? `No signal: job ${picked.number} for ${when} is saved on this phone and will be booked when you’re back online.`
+                : `Job ${picked.number} booked for ${when}` +
+                    (r.job?.stage.systemKey === 'scheduled' ? ' · Booked in' : ''),
             );
             onClose();
           },
         },
       );
+    }
   };
 
   const title = editing
     ? `Job ${editing.jobNumber}`
-    : state.mode === 'create' && state.jobLabel
-      ? `Book ${state.jobLabel}`
+    : state.mode === 'create' && state.job
+      ? `Book job ${state.job.number}`
       : 'New appointment';
 
   return (

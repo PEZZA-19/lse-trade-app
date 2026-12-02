@@ -33,6 +33,7 @@ import {
   NeedsAttentionError,
   saveJob,
   saveQuote,
+  sendOrQueue,
   timerAction,
 } from '../offline';
 import { persister } from '../offline/persist';
@@ -397,6 +398,36 @@ export const useUpdateStage = () =>
   useStageMutation(({ id, ...input }: JobStageUpdate & { id: string }) =>
     api<JobStageDto>('PATCH', `/job-stages/${id}`, input),
   );
+/** Drag to reorder: the list shows the new order at once and goes back if the server refuses. */
+export function useReorderStages() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api<JobStageDto[]>('PUT', '/job-stages/order', { ids }),
+    onMutate: async (ids) => {
+      await qc.cancelQueries({ queryKey: keys.stages });
+      const before = qc.getQueryData<JobStageDto[]>(keys.stages);
+      if (before) {
+        const byId = new Map(before.map((s) => [s.id, s]));
+        qc.setQueryData<JobStageDto[]>(
+          keys.stages,
+          ids.flatMap((id, i) => {
+            const s = byId.get(id);
+            return s ? [{ ...s, sortOrder: (i + 1) * 10 }] : [];
+          }),
+        );
+      }
+      return { before };
+    },
+    onError: (_e, _ids, ctx) => {
+      if (ctx?.before) qc.setQueryData(keys.stages, ctx.before);
+    },
+    onSuccess: (list) => qc.setQueryData(keys.stages, list),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: keys.stages });
+      void qc.invalidateQueries({ queryKey: ['jobs'] });
+    },
+  });
+}
 export const useDeleteStage = () =>
   useStageMutation((id: string) => api<null>('DELETE', `/job-stages/${id}`));
 
@@ -461,14 +492,62 @@ function refreshJob(qc: ReturnType<typeof useQueryClient>, j: JobDetailDto) {
   void qc.invalidateQueries({ queryKey: keys.stages });
 }
 
+/** What a booking or assignment did: sent, or saved on this device to send later. */
+export interface ScheduleResult {
+  queued: boolean;
+  /** The job as the server now has it, or (queued) as this device shows it. */
+  job: JobDetailDto | undefined;
+}
+
+/** Shows a queued change on the cached job, so it's there after a reload with no signal. */
+function patchCachedJob(
+  qc: ReturnType<typeof useQueryClient>,
+  id: string,
+  fn: (j: JobDetailDto) => JobDetailDto,
+) {
+  const j = qc.getQueryData<JobDetailDto>(keys.job(id));
+  if (!j) return undefined;
+  const next = fn(j);
+  qc.setQueryData(keys.job(id), next);
+  return next;
+}
+
+/** Assign or remove someone. Works with no signal (sent when it's back). */
 export function useAssign() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ jobId, userId, remove }: { jobId: string; userId: string; remove?: boolean }) =>
-      remove
-        ? api<JobDetailDto>('DELETE', `/jobs/${jobId}/assignees/${userId}`)
-        : api<JobDetailDto>('POST', `/jobs/${jobId}/assignees`, { userId }),
-    onSuccess: (j) => refreshJob(qc, j),
+    mutationFn: async ({
+      job,
+      userId,
+      name,
+      remove,
+    }: {
+      job: { id: string; number: string };
+      userId: string;
+      name: string;
+      remove?: boolean;
+    }): Promise<ScheduleResult> => {
+      const r = await sendOrQueue<JobDetailDto>({
+        job,
+        method: remove ? 'DELETE' : 'POST',
+        path: remove ? `/jobs/${job.id}/assignees/${userId}` : `/jobs/${job.id}/assignees`,
+        body: remove ? undefined : { userId },
+        meta: { userName: name },
+      });
+      if (r.status === 'done') {
+        refreshJob(qc, r.record);
+        return { queued: false, job: r.record };
+      }
+      const shown = patchCachedJob(qc, job.id, (j) => ({
+        ...j,
+        assignees: remove
+          ? j.assignees.filter((a) => a.userId !== userId)
+          : j.assignees.some((a) => a.userId === userId)
+            ? j.assignees
+            : [...j.assignees, { userId, name }],
+      }));
+      return { queued: true, job: shown };
+    },
   });
 }
 
@@ -487,21 +566,65 @@ export const useAppointments = (from: Date, to: Date) =>
     placeholderData: keepPreviousData,
   });
 
+/** Book an appointment. Works with no signal: saved on this device and booked when it's back. */
 export function useCreateAppointment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ jobId, ...input }: AppointmentCreate & { jobId: string }) =>
-      api<JobDetailDto>('POST', `/jobs/${jobId}/appointments`, input),
-    onSuccess: (j) => refreshJob(qc, j),
+    mutationFn: async ({
+      job,
+      ...input
+    }: AppointmentCreate & {
+      job: { id: string; number: string; title: string };
+    }): Promise<ScheduleResult> => {
+      const r = await sendOrQueue<JobDetailDto>({
+        job,
+        method: 'POST',
+        path: `/jobs/${job.id}/appointments`,
+        body: { ...input },
+        meta: { jobNumber: job.number, jobTitle: job.title },
+      });
+      if (r.status === 'done') {
+        refreshJob(qc, r.record);
+        return { queued: false, job: r.record };
+      }
+      const shown = patchCachedJob(qc, job.id, (j) => ({
+        ...j,
+        appointments: [
+          ...j.appointments,
+          {
+            id: `pending:${r.opId}`,
+            startsAt: new Date(input.startsAt).toISOString(),
+            endsAt: new Date(input.endsAt).toISOString(),
+            userId: input.userId ?? null,
+          },
+        ],
+      }));
+      return { queued: true, job: shown };
+    },
   });
 }
 
-/** Move/resize: the calendar updates at once and rolls back if the server refuses. */
+/**
+ * Move/resize/reassign: the calendar updates at once. With no signal the change is kept on this
+ * device and sent later; it rolls back only if the server refuses it.
+ */
 export function useMoveAppointment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...input }: AppointmentUpdate & { id: string }) =>
-      api<AppointmentListItemDto>('PATCH', `/appointments/${id}`, input),
+    mutationFn: async ({
+      id,
+      job,
+      ...input
+    }: AppointmentUpdate & { id: string; job: { id: string; number: string } }) => {
+      const r = await sendOrQueue<AppointmentListItemDto>({
+        job,
+        method: 'PATCH',
+        path: `/appointments/${id}`,
+        body: { ...input },
+        meta: { result: 'appointment', appointmentId: id },
+      });
+      return r.status === 'done' ? { queued: false } : { queued: true };
+    },
     onMutate: async ({ id, startsAt, endsAt, userId }) => {
       await qc.cancelQueries({ queryKey: ['appointments'] });
       const snapshots = qc.getQueriesData<AppointmentListItemDto[]>({ queryKey: ['appointments'] });
@@ -525,9 +648,10 @@ export function useMoveAppointment() {
     onError: (_e, _v, ctx) => {
       for (const [key, list] of ctx?.snapshots ?? []) qc.setQueryData(key, list);
     },
-    onSettled: (a) => {
+    onSettled: (r, _e, v) => {
+      if (r?.queued) return; // keep showing it; refreshed when it syncs
       void qc.invalidateQueries({ queryKey: ['appointments'] });
-      if (a) void qc.invalidateQueries({ queryKey: keys.job(a.jobId) });
+      void qc.invalidateQueries({ queryKey: keys.job(v.job.id) });
     },
   });
 }

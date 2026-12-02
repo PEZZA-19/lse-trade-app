@@ -1,0 +1,99 @@
+/**
+ * Pending local values on screens after a reload: edits still in the outbox are laid over the
+ * cached server data, so a list or record shows what the person changed (marked as waiting),
+ * not the older server copy. Pure functions; the screens read the outbox through `useSync`.
+ */
+import {
+  quoteTotals,
+  type JobStageRef,
+  type QuoteDetailDto,
+  type QuoteLineInput,
+  type QuoteSummaryDto,
+} from '@lse/shared';
+import type { Entity, Fields } from './fields';
+import type { OutboxOp } from './outbox';
+
+/** 'waiting' = saved on this device, will sync; 'attention' = the Sync screen needs a decision. */
+export type SyncState = 'waiting' | 'attention';
+export interface PendingEdit {
+  changes: Fields;
+  state: SyncState;
+}
+
+/** Edits (not one-off actions) per record, merged oldest first so the latest value wins. */
+export function pendingEdits(ops: readonly OutboxOp[], entity: Entity): Map<string, PendingEdit> {
+  const out = new Map<string, PendingEdit>();
+  for (const op of [...ops].sort((a, b) => a.seq - b.seq)) {
+    if (op.kind === 'action' || op.entity !== entity) continue;
+    const prev = out.get(op.entityId);
+    out.set(op.entityId, {
+      changes: { ...prev?.changes, ...op.changes },
+      state: prev?.state === 'attention' || op.status !== 'pending' ? 'attention' : 'waiting',
+    });
+  }
+  return out;
+}
+
+type JobLike = { title: string; stage: JobStageRef };
+
+/** A job (list row or detail) with this device's unsent edits on top. */
+export function overlayJob<T extends JobLike>(
+  job: T,
+  edit: PendingEdit | undefined,
+  stages: readonly JobStageRef[] | undefined,
+): T & { syncState?: SyncState } {
+  if (!edit) return job;
+  const c = edit.changes;
+  const next: T & { syncState?: SyncState } = { ...job, syncState: edit.state };
+  if (typeof c.title === 'string') next.title = c.title;
+  if (typeof c.stageId === 'string' && c.stageId !== job.stage.id) {
+    const s = stages?.find((x) => x.id === c.stageId);
+    if (s)
+      next.stage = {
+        id: s.id,
+        systemKey: s.systemKey,
+        name: s.name,
+        colour: s.colour,
+        isActive: s.isActive,
+      };
+  }
+  for (const k of ['description', 'placeOfWork', 'siteId'] as const)
+    if (k in c && k in job) (next as Record<string, unknown>)[k] = c[k];
+  return next;
+}
+
+/**
+ * A quote list row with unsent edits on top. The total is worked out again with the shared
+ * pricing rules when the quote's details are on this device; otherwise the row keeps the last
+ * synced total and says it's waiting, rather than showing a made-up figure.
+ */
+export function overlayQuoteRow(
+  row: QuoteSummaryDto,
+  edit: PendingEdit | undefined,
+  detail: QuoteDetailDto | undefined,
+): QuoteSummaryDto & { syncState?: SyncState } {
+  if (!edit) return row;
+  const c = edit.changes;
+  const next: QuoteSummaryDto & { syncState?: SyncState } = { ...row, syncState: edit.state };
+  if (typeof c.title === 'string') next.title = c.title;
+  if (Array.isArray(c.lines) && detail)
+    next.totalPence = quoteTotals(
+      (c.lines as QuoteLineInput[]).map((l) => ({
+        kind: l.kind,
+        qtyMilli: l.qtyMilli ?? 1000,
+        unitCostPence: l.unitCostPence ?? null,
+        markupBp: l.markupBp ?? null,
+        unitPricePence: l.unitPricePence ?? null,
+        optionLabel: l.optionLabel ?? null,
+      })),
+      { markupBp: detail.current.defaultMarkupBp },
+      detail.current.acceptedOptions,
+    ).totalPence;
+  return next;
+}
+
+/** Words for the row: what's waiting, honestly. */
+export const SYNC_STATE_LABEL: Record<SyncState, string> = {
+  waiting: 'Waiting to sync',
+  attention: 'Needs you in Sync',
+};

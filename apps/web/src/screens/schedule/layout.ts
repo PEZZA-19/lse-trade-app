@@ -35,3 +35,28 @@ export function layoutDay<T extends { startsAt: string; endsAt: string }>(items:
   if (cluster.length) close();
   return out;
 }
+
+/** Shortest appointment the calendar makes by dragging (minutes). */
+export const MIN_LENGTH_MIN = 15;
+
+/**
+ * New end time after dragging an appointment's bottom edge by `deltaMin` (already snapped).
+ * Never shorter than 15 minutes, and never past midnight at the end of the start day (the grid
+ * shows one day per column).
+ */
+export function resizedEnd(startsAt: Date, endsAt: Date, deltaMin: number): Date {
+  const min = +startsAt + MIN_LENGTH_MIN * 60_000;
+  const midnight = new Date(startsAt);
+  midnight.setHours(24, 0, 0, 0);
+  // An appointment that already runs past midnight keeps its end unless it's made shorter.
+  const max = Math.max(+midnight, +endsAt);
+  const next = +endsAt + deltaMin * 60_000;
+  return new Date(Math.min(max, Math.max(min, next)));
+}
+
+/** Person filter on the Schedule: everyone (''), one person (their id) or nobody yet ('none'). */
+export function filterByPerson<T extends { userId: string | null }>(items: T[], who: string): T[] {
+  if (!who) return items;
+  if (who === 'none') return items.filter((a) => !a.userId);
+  return items.filter((a) => a.userId === who);
+}

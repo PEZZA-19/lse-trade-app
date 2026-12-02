@@ -56,7 +56,7 @@ export function SyncScreen() {
                           <span className="row__title">{op.label}</span>
                           <span className="row__sub">
                             {op.kind === 'action'
-                              ? describeAction(op.path)
+                              ? describeAction(op.path, op.method)
                               : Object.keys(op.changes)
                                   .map((k) => FIELD_LABEL[k] ?? k)
                                   .join(', ')}{' '}

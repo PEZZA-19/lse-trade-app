@@ -10,4 +10,10 @@ describe('describeAction', () => {
     expect(describeAction('/jobs')).toBe('New job');
     expect(describeAction('/something/else')).toBe('Change');
   });
+  it('names bookings and assignments made with no signal', () => {
+    expect(describeAction('/jobs/abc/appointments')).toBe('Appointment booked');
+    expect(describeAction('/appointments/abc', 'PATCH')).toBe('Appointment moved');
+    expect(describeAction('/jobs/abc/assignees')).toBe('Person assigned');
+    expect(describeAction('/jobs/abc/assignees/u1', 'DELETE')).toBe('Person taken off the job');
+  });
 });

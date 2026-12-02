@@ -28,14 +28,16 @@ export function AssignSheet(props: {
                 <ButtonRow
                   onClick={() =>
                     assign.mutate(
-                      { jobId: props.job.id, userId: m.userId, remove: on },
+                      { job: props.job, userId: m.userId, name: m.name, remove: on },
                       {
-                        onSuccess: (j) =>
+                        onSuccess: (r) =>
                           toast.show(
-                            on
-                              ? `${m.name} removed from job ${j.number}`
-                              : `${m.name} assigned to job ${j.number}` +
-                                  (j.stage.systemKey === 'assigned' ? ' · Assigned' : ''),
+                            r.queued
+                              ? `No signal: ${m.name} will be ${on ? 'removed from' : 'assigned to'} job ${props.job.number} when you’re back online. Saved on this phone.`
+                              : on
+                                ? `${m.name} removed from job ${props.job.number}`
+                                : `${m.name} assigned to job ${props.job.number}` +
+                                  (r.job?.stage.systemKey === 'assigned' ? ' · Assigned' : ''),
                           ),
                         onError: (e) => toast.show(`Not changed. ${e.message}`, { tone: 'error' }),
                       },

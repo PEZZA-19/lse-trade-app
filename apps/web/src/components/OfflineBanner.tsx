@@ -16,16 +16,16 @@ export const useOnline = () =>
   );
 
 /**
- * Says exactly what works offline. Job stages, the timer, quote edits and new customers, quotes and
- * jobs are saved on the device and sync later; sending, invoicing, assigning and booking need signal.
+ * Says exactly what works offline. Job stages, the timer, bookings, assigning, quote edits and new
+ * customers, quotes and jobs are saved on the device and sync later; sending and invoicing need signal.
  */
 export function OfflineBanner() {
   const online = useOnline();
   if (online) return null;
   return (
     <div className="offline-banner" role="status">
-      You’re offline. Job stages, the timer, quote edits and new customers, quotes and jobs are
-      saved on this device and will sync. Sending, invoicing, assigning and booking need signal.
+      You’re offline. Job stages, the timer, bookings, assigning, quote edits and new customers,
+      quotes and jobs are saved on this device and will sync. Sending and invoicing need signal.
     </div>
   );
 }
