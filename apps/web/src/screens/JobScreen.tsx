@@ -304,6 +304,16 @@ export function JobScreen() {
               </StaticRow>
             </li>
           )}
+          {customer.data?.notes && (
+            <li>
+              <StaticRow>
+                <span className="row__main">
+                  <span className="row__sub">Customer notes</span>
+                  <span className="row__title note-body">{customer.data.notes}</span>
+                </span>
+              </StaticRow>
+            </li>
+          )}
           {/* Who to ring about this job: contacts for this site, or for the customer generally. */}
           {(customer.data?.contacts ?? [])
             .filter((p) => p.phone && (!p.siteId || p.siteId === j.siteId))

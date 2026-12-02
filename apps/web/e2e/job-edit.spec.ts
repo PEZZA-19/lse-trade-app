@@ -65,7 +65,9 @@ test('edit a job’s title, site, place and description; offline it waits and sy
   });
 });
 
-test('the job shows the site’s access notes and who to call', async ({ page }) => {
+test('the job shows the site’s access notes, the customer’s notes and who to call', async ({
+  page,
+}) => {
   const session = await (await page.request.get('/api/auth/session')).json();
   const headers = { 'x-csrf-token': session.csrfToken as string };
   const stamp = Date.now();
@@ -74,6 +76,7 @@ test('the job shows the site’s access notes and who to call', async ({ page })
       data: {
         name: `Call Test ${stamp}`,
         phone: '01481 830999',
+        notes: 'Dog in the yard: knock first',
         sites: [{ address: 'La Rue, Sark', notes: 'Gate code 4321' }],
         contacts: [{ name: 'Pat Tenant', role: 'site_contact', phone: '07781 555000' }],
       },
@@ -88,6 +91,7 @@ test('the job shows the site’s access notes and who to call', async ({ page })
   ).json();
   await page.goto(`/jobs/${job.id}`);
   await expect(page.getByText('Gate code 4321')).toBeVisible();
+  await expect(page.getByText('Dog in the yard: knock first')).toBeVisible();
   await expect(page.getByRole('link', { name: /Call Pat Tenant/ })).toHaveAttribute(
     'href',
     'tel:07781 555000',
