@@ -1206,4 +1206,3 @@ Defaults chosen this session (reversible; Joe to confirm):
 - Q50: warn about double bookings but allow them.
 - Q51 (new): accountants and subcontractors can't edit customers, sites, contacts or job details
   (stage changes still allowed); field workers can edit them but not a customer's markup.
-
