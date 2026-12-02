@@ -5,7 +5,7 @@ import { AiGateway } from '../src/ai/gateway';
 import { FakeProvider } from '../src/ai/fake';
 import { DEFAULT_ORIGIN, signIn } from '../src/dev/session-client';
 import { RecordingSender } from '../src/lib/messages';
-import { client, clientFor, mailer, seedCustomer, type Client } from './api-helpers';
+import { client, clientFor, mailer, seedCustomer, testLimits, type Client } from './api-helpers';
 import { addMember, adminSql, appSql } from './helpers';
 
 async function enquiry(c: Client, over: Record<string, unknown> = {}) {
@@ -88,7 +88,7 @@ describe('reply drafts', () => {
     const sender = new RecordingSender();
     const app = createApp({
       getSql: () => appSql,
-      auth: { mailer, appOrigin: DEFAULT_ORIGIN },
+      auth: { mailer, appOrigin: DEFAULT_ORIGIN, rateLimits: testLimits },
       ai: new AiGateway(new FakeProvider()),
       sender,
     });

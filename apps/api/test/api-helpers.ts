@@ -23,6 +23,8 @@ export interface Client {
 /** Captures sign-in links instead of emailing them. */
 export const mailer = new ConsoleMailer(() => {});
 const generous = { max: 10_000, windowSeconds: 60 };
+/** For tests that build their own app: sign-ins never hit the shared per-IP limit across runs. */
+export const testLimits = { linkPerIp: generous, verifyPerIp: generous };
 /** The deterministic stand-in model; no test ever calls a real one. */
 export const fakeAi = new FakeProvider();
 /** In-memory Google calendar for the two-way sync tests. */
@@ -32,7 +34,7 @@ export const app = createApp({
   auth: {
     mailer,
     appOrigin: DEFAULT_ORIGIN,
-    rateLimits: { linkPerIp: generous, verifyPerIp: generous },
+    rateLimits: testLimits,
   },
   ai: new AiGateway(fakeAi),
   calendarLimits: { perIp: generous, perFeed: generous },

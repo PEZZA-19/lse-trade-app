@@ -5,7 +5,7 @@ import { createApp } from '../src/app';
 import { AiGateway } from '../src/ai/gateway';
 import { FakeProvider } from '../src/ai/fake';
 import { cefPdf } from '../../../packages/shared/test/fixtures/bill-pdfs';
-import { client, fakeAi, mailer } from './api-helpers';
+import { client, fakeAi, mailer, testLimits } from './api-helpers';
 import { adminSql, appSql } from './helpers';
 import { DEFAULT_ORIGIN, signIn } from '../src/dev/session-client';
 
@@ -72,10 +72,13 @@ describe('bills read from PDFs', () => {
   });
 
   it('says so when the AI helper is off or over its cap, and logs the refusal', async () => {
-    const off = createApp({ getSql: () => appSql, auth: { mailer, appOrigin: DEFAULT_ORIGIN } });
+    const off = createApp({
+      getSql: () => appSql,
+      auth: { mailer, appOrigin: DEFAULT_ORIGIN, rateLimits: testLimits },
+    });
     const capped = createApp({
       getSql: () => appSql,
-      auth: { mailer, appOrigin: DEFAULT_ORIGIN },
+      auth: { mailer, appOrigin: DEFAULT_ORIGIN, rateLimits: testLimits },
       ai: new AiGateway(new FakeProvider(), 0),
     });
     const c = await client();
