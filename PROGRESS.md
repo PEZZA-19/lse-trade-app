@@ -1415,6 +1415,11 @@ Done:
   Spreadsheet… Paste or pick a CSV; any column order and forgiving headers. Preview first: who
   will be added, who is left out and why (already in the app by name or email, repeated in the
   file, no name, bad email). Nothing is merged or overwritten; the same file twice adds nothing.
+- Smaller pieces: staff see the Stop double bookings rule in the booking sheet
+  (GET /api/schedule-rules, 3b6ec4f); a drag refused as a double booking doesn't offer Retry
+  (2333fdf); imports accept rows pasted straight from Google Sheets/Excel (tab-separated) and
+  semicolon files, for customers, price list and supplier bills (afe53d9); the sheet
+  accessibility check now covers Add Note and Import Customers (2fd9a56).
 - Test data note: the dev database had built up hundreds of test jobs over the weeks, which made
   the Reports e2e miss the seeded "Barn rewire" job (only the newest are listed) and left the
   labour rate at 47.50 after an interrupted run. Rebuilt lse_dev from a fresh seed (11:30).
