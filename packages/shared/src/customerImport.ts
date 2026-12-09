@@ -91,12 +91,19 @@ export function customerRowsFromCsv(text: string): {
         },
       ],
     };
+  // Download All Data includes archived customers; they stay out rather than coming back as current.
+  const archivedCol = header.indexOf('archived at');
   const rows: CustomerImportRow[] = [];
   const errors: CsvRowError[] = [];
   table.slice(1).forEach((cells, idx) => {
     const row = idx + 2;
     const get = (c: Col) => (col[c] >= 0 ? (cells[col[c]] ?? '').trim() : '');
     const person = [get('first'), get('last')].filter(Boolean).join(' ');
+    const archivedAt = archivedCol >= 0 ? (cells[archivedCol] ?? '').trim() : '';
+    if (archivedAt) {
+      errors.push({ row, message: 'Archived customer, left out' });
+      return;
+    }
     const name = get('name') || person || get('company');
     if (!name) {
       errors.push({ row, message: 'No name' });

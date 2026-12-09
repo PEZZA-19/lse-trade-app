@@ -89,4 +89,15 @@ describe('pasted straight from a spreadsheet', () => {
       });
     }
   });
+
+  it('leaves out archived customers from a Download All Data file', () => {
+    const r = customerRowsFromCsv(
+      'id,name,archived_at
+a,Ann Example,
+b,Bob Example,2026-01-02T10:00:00.000Z
+',
+    );
+    expect(r.rows.map((x) => x.name)).toEqual(['Ann Example']);
+    expect(r.errors).toEqual([{ row: 3, message: 'Archived customer, left out' }]);
+  });
 });
