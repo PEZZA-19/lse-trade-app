@@ -1424,7 +1424,8 @@ Done:
   are in stock and a reorder level (Item › Track Stock… / Change Stock… / Stop Tracking Stock).
   At or below the level it says "Time to reorder", shows under Price List › Low Stock, and Today
   shows an "Items to reorder" tile. Low Stock › Reorder List Spreadsheet saves the low items by
-  supplier with a blank To order column. Counts are typed by hand for now (Q66).
+  supplier with a blank To order column. The Stock sheet has Used 1 / Add 1, and More › Price
+  List says how many items to reorder (9415f02, c900ef5). Counts are typed by hand for now (Q66).
 - **Typed work kept for new enquiries and customers too** (cb1c3ec, 5383013, M1): a half-filled
   New Enquiry or New Customer form is still there after closing the sheet or the app; Clear or
   adding it empties it.
@@ -1454,3 +1455,17 @@ Defaults chosen this session (reversible; Joe to confirm):
 - Q66 (new): stock counts are typed by hand and only the owner changes them. Should applying a
   supplier bill allocated to Stock add to the count, and using an item on a job take it off? And
   should the team be able to update counts from the van?
+
+
+## Where session 11 stopped (Wed 9 Dec 2026, ~14:15 Guernsey, usage ~90%)
+
+All work committed, not pushed (Joe approves each upload). Built this session: Download All Data,
+Job Costs Spreadsheet, Stop double bookings, kept drafts (notes, checklist, new enquiry, new
+customer), a performance budget, customer import from a spreadsheet, stock levels with Low Stock,
+a reorder spreadsheet and a Today tile. Tests at the stop (fresh seed): shared 215 passed
+(1 skipped), web unit 115, API 288, end-to-end 178 passed (7 skipped, mobile and desktop,
+includes the accessibility checks) plus the stock and accessibility specs rerun after the last
+changes, PWA offline 3; typecheck, lint, format and bundle budget (185.5 KB first load) clean.
+Private demo rebuilt and phone demo refreshed at the stop. Next ideas: supplier bills and jobs
+moving stock counts (after Q66); stock columns in the price list import; filling in missing
+details on existing customers from an import (after Q65).
