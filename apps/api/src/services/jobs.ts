@@ -20,7 +20,7 @@ import { assertVersion, conflict, invalid, notFound } from '../lib/errors';
 import { iso, isoNN, type Auth } from '../lib/types';
 import { audit } from './audit';
 import { assertSiteOfCustomer, toSite } from './customers';
-import { assertMember } from './schedule';
+import { assertMember, assertNoDoubleBooking } from './schedule';
 import { applyEvent, jobHistory, moveJob, recordCreated, stageByKey } from './stages';
 
 interface JobRow {
@@ -325,6 +325,7 @@ export async function createAppointment(
 ) {
   await lockJob(tx, jobId);
   await assertMember(tx, auth, input.userId);
+  await assertNoDoubleBooking(tx, input.userId, input.startsAt, input.endsAt);
   const [a] = await tx<{ id: string }[]>`
     INSERT INTO appointments (tenant_id, job_id, user_id, starts_at, ends_at)
     VALUES (${auth.tenantId}, ${jobId}, ${input.userId ?? null}, ${input.startsAt}, ${input.endsAt}) RETURNING id`;

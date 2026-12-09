@@ -20,6 +20,7 @@ const base = {
   yearStartMonth: '01',
   yearStartDay: '01',
   yearEffectiveFrom: '2027-01-01',
+  stopDoubleBooking: '',
   sequences: [{ kind: 'quote' as const, prefix: 'Q-', padding: '4', nextValue: '7' }],
 };
 
@@ -39,6 +40,7 @@ describe('formToPatch', () => {
       sequences: [{ kind: 'quote', prefix: 'Q-', padding: 4, nextValue: 7 }],
       yearStart: '01-01',
       yearEffectiveFrom: '2027-01-01',
+      stopDoubleBooking: false,
     });
   });
 

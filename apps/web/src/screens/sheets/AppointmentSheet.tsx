@@ -9,6 +9,7 @@ import {
   useMembers,
   useMoveAppointment,
   useSession,
+  useSettings,
 } from '../../api/hooks';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
@@ -86,6 +87,9 @@ function Inner({ state, onClose }: { state: AppointmentSheetState; onClose: () =
           exceptId: editing?.id,
         })
       : [];
+  // S1: the owner can stop double bookings altogether (the server checks too).
+  const stopDouble = !!useSettings().data?.stopDoubleBooking;
+  const blocked = stopDouble && clashes.length > 0;
   const whoName = members.data?.find((m) => m.userId === userId)?.name ?? 'They';
   const error = create.error ?? move.error ?? remove.error;
   const fields = error instanceof ApiError ? error.fields : {};
@@ -151,7 +155,7 @@ function Inner({ state, onClose }: { state: AppointmentSheetState; onClose: () =
         <Button
           variant="plain"
           onClick={save}
-          disabled={!ready}
+          disabled={!ready || blocked}
           loading={busy && !remove.isPending}
         >
           {editing ? 'Save' : 'Book'}
@@ -231,7 +235,10 @@ function Inner({ state, onClose }: { state: AppointmentSheetState; onClose: () =
                   (x.jobTitle ? ` (${x.jobTitle})` : ''),
               )
               .join(' and ')}
-            . You can still {editing ? 'save' : 'book'} it.
+            .{' '}
+            {blocked
+              ? 'Double bookings are stopped (Settings › Schedule), so pick another time or person.'
+              : 'You can still ' + (editing ? 'save' : 'book') + ' it.'}
           </p>
         )}
         {error && !Object.keys(fields).length && (

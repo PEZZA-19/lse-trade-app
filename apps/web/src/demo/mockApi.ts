@@ -214,6 +214,7 @@ const defaultSettings = (): DemoSettings => ({
   taxRateBp: 0,
   yearStart: '01-01',
   yearEffectiveFrom: '2027-01-01',
+  stopDoubleBooking: false,
   quoteTerms: null,
   invoiceTerms: null,
   bankAccountName: null,
@@ -362,6 +363,32 @@ function deviceTime(at: string | undefined) {
 function finishTimer(t: Db['timers'][number], at: string) {
   t.stoppedAt = at < t.startedAt ? t.startedAt : at;
   db!.timesheets.push({ id: uid(), jobId: t.jobId, startedAt: t.startedAt, endedAt: t.stoppedAt });
+}
+/** S1, as on the server: with "Stop double bookings" on, a person can't be in two places at once. */
+function checkDoubleBooking(
+  userId: string | null | undefined,
+  startsAt: string,
+  endsAt: string,
+  exceptId?: string,
+) {
+  if (!userId || !S().stopDoubleBooking) return;
+  const s = new Date(startsAt).toISOString();
+  const e = new Date(endsAt).toISOString();
+  const other = db!.appointments.find(
+    (x) => x.userId === userId && x.id !== exceptId && x.startsAt < e && x.endsAt > s,
+  );
+  if (other) {
+    const j = getJob(other.jobId);
+    fail(
+      409,
+      'double_booking',
+      'Double booking: they are already booked on ' +
+        j.number +
+        ' ' +
+        j.title +
+        ' then. Pick another time or person (Settings › Schedule allows double bookings).',
+    );
+  }
 }
 function apptItem(x: Db['appointments'][number]): AppointmentListItemDto {
   const j = getJob(x.jobId);
@@ -1317,6 +1344,7 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
     if (method === 'POST' && sub === 'appointments') {
       const p = parse(appointmentCreate, body);
       checkMember(p.userId);
+      checkDoubleBooking(p.userId, p.startsAt, p.endsAt);
       db!.appointments.push({
         id: uid(),
         jobId: job.id,
@@ -1417,6 +1445,12 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
     const appt = db!.appointments.find((x) => x.id === id) ?? notFound('Appointment');
     const p = parse(appointmentUpdate, body);
     if (p.userId !== undefined) checkMember(p.userId);
+    checkDoubleBooking(
+      p.userId === undefined ? appt.userId : p.userId,
+      p.startsAt,
+      p.endsAt,
+      appt.id,
+    );
     appt.startsAt = new Date(p.startsAt).toISOString();
     appt.endsAt = new Date(p.endsAt).toISOString();
     if (p.userId !== undefined) appt.userId = p.userId;

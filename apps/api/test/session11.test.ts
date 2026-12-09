@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { client, clientFor, seedCustomer } from './api-helpers';
+import { client, clientFor, seedCustomer, type Client } from './api-helpers';
 import { addMember, adminSql } from './helpers';
 
 describe('a customer’s own quote chase time (Q53)', () => {
@@ -111,5 +111,82 @@ describe('drag to reorder a job checklist', () => {
         (await other.req('PUT', `/api/jobs/${job.id}/tasks/order`, { ids })).status,
       ),
     ).toBe(true);
+  });
+});
+
+describe('Stop double bookings (S1)', () => {
+  const h = (hours: number) => new Date(Date.now() + hours * 3600_000).toISOString();
+  async function job(c: Client, title: string) {
+    const cust = await seedCustomer(c);
+    return (await c.req('POST', '/api/jobs', { customerId: cust.id, title })).body;
+  }
+
+  it('is off until the owner turns it on; then overlaps for the same person are refused', async () => {
+    const c = await client();
+    expect((await c.req('GET', '/api/settings')).body.stopDoubleBooking).toBe(false);
+    const a = await job(c, 'Barn lights');
+    const b = await job(c, 'Shed socket');
+    const first = await c.req('POST', `/api/jobs/${a.id}/appointments`, {
+      startsAt: h(1),
+      endsAt: h(3),
+      userId: c.userId,
+    });
+    expect(first.status).toBe(201);
+    // Off: an overlap is allowed (Q50), as before.
+    const overlapOff = await c.req('POST', `/api/jobs/${b.id}/appointments`, {
+      startsAt: h(2),
+      endsAt: h(4),
+      userId: c.userId,
+    });
+    expect(overlapOff.status).toBe(201);
+    const allowed = overlapOff.body.appointments[0].id;
+
+    const on = await c.req('PATCH', '/api/settings', { stopDoubleBooking: true });
+    expect(on.status).toBe(200);
+    expect(on.body.stopDoubleBooking).toBe(true);
+
+    const refused = await c.req('POST', `/api/jobs/${b.id}/appointments`, {
+      startsAt: h(2.5),
+      endsAt: h(5),
+      userId: c.userId,
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('double_booking');
+    expect(refused.body.error.message).toMatch(/^Double booking: Test Owner is already booked on /);
+    // Touching end to start is fine; unassigned bookings never clash.
+    expect(
+      (
+        await c.req('POST', `/api/jobs/${b.id}/appointments`, {
+          startsAt: h(4),
+          endsAt: h(5),
+          userId: c.userId,
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (await c.req('POST', `/api/jobs/${b.id}/appointments`, { startsAt: h(1), endsAt: h(2) }))
+        .status,
+    ).toBe(201);
+    // Moving a booking onto another is refused; moving it within its own time is fine.
+    expect(
+      (
+        await c.req('PATCH', `/api/appointments/${allowed}`, {
+          startsAt: h(0.5),
+          endsAt: h(1.5),
+        })
+      ).status,
+    ).toBe(409);
+    const own = first.body.appointments[0].id;
+    expect(
+      (await c.req('PATCH', `/api/appointments/${own}`, { startsAt: h(1), endsAt: h(1.5) })).status,
+    ).toBe(200);
+  });
+
+  it('only the owner can turn it on', async () => {
+    const c = await client();
+    const staff = await clientFor(await addMember(c.tenantId, 'staff'), c);
+    expect((await staff.req('PATCH', '/api/settings', { stopDoubleBooking: true })).status).toBe(
+      403,
+    );
   });
 });

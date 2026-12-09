@@ -8,7 +8,7 @@ import type {
 } from '@lse/shared';
 import type { z } from 'zod';
 import type { Tx } from '../db/client';
-import { invalid, notFound } from '../lib/errors';
+import { conflict, invalid, notFound } from '../lib/errors';
 import { isoNN, type Auth } from '../lib/types';
 import { audit } from './audit';
 
@@ -95,6 +95,57 @@ export async function getAppointment(tx: Tx, id: string) {
   return toItem(r);
 }
 
+/**
+ * S1: when the owner has turned on "Stop double bookings", refuse a booking that overlaps the
+ * same person's other booking (touching end to start is fine). Unassigned bookings never clash.
+ * Off by default (Q50: warn, don't block); bookings made in Google Calendar are not blocked.
+ */
+export async function assertNoDoubleBooking(
+  tx: Tx,
+  userId: string | null | undefined,
+  startsAt: string,
+  endsAt: string,
+  exceptId?: string,
+) {
+  if (!userId) return;
+  const [t] = await tx<{ stopDoubleBooking: boolean; timezone: string }[]>`
+    SELECT stop_double_booking, timezone FROM tenants WHERE id = app_current_tenant()`;
+  if (!t?.stopDoubleBooking) return;
+  const [other] = await tx<
+    {
+      id: string;
+      startsAt: Date;
+      endsAt: Date;
+      number: string;
+      title: string;
+      name: string | null;
+    }[]
+  >`
+    SELECT a.id, a.starts_at, a.ends_at, j.number, j.title, u.name
+      FROM appointments a JOIN jobs j ON j.id = a.job_id LEFT JOIN users u ON u.id = a.user_id
+     WHERE a.user_id = ${userId} AND a.starts_at < ${endsAt} AND a.ends_at > ${startsAt}
+       AND a.id IS DISTINCT FROM ${exceptId ?? null}::uuid
+     ORDER BY a.starts_at LIMIT 1`;
+  if (!other) return;
+  const tz = t.timezone || 'Europe/London';
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  throw conflict(
+    'double_booking',
+    `Double booking: ${other.name ?? 'They'} ${other.name ? 'is' : 'are'} already booked on ${other.number} ${other.title}, ${day.format(other.startsAt)} ${time.format(other.startsAt)}–${time.format(other.endsAt)}. Pick another time or person (Settings › Schedule allows double bookings).`,
+    { appointmentId: other.id },
+  );
+}
+
 /** Move or resize an appointment (drag on the calendar, or the edit sheet). Stage is unaffected. */
 export async function updateAppointment(
   tx: Tx,
@@ -104,6 +155,8 @@ export async function updateAppointment(
 ) {
   const before = await getAppointment(tx, id);
   if (input.userId !== undefined) await assertMember(tx, auth, input.userId);
+  const who = input.userId === undefined ? before.userId : input.userId;
+  await assertNoDoubleBooking(tx, who, input.startsAt, input.endsAt, id);
   await tx`
     UPDATE appointments
        SET starts_at = ${input.startsAt}, ends_at = ${input.endsAt},

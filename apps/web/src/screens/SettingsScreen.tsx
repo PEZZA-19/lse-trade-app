@@ -66,7 +66,8 @@ type Form = Record<
   | 'bankAccountNumber'
   | 'yearStartMonth'
   | 'yearStartDay'
-  | 'yearEffectiveFrom',
+  | 'yearEffectiveFrom'
+  | 'stopDoubleBooking',
   string
 > & {
   sequences: { kind: SequenceDto['kind']; prefix: string; padding: string; nextValue: string }[];
@@ -91,6 +92,7 @@ const toForm = (s: SettingsDto): Form => ({
   yearStartMonth: s.yearStart.slice(0, 2),
   yearStartDay: s.yearStart.slice(3, 5),
   yearEffectiveFrom: s.yearEffectiveFrom,
+  stopDoubleBooking: s.stopDoubleBooking ? 'on' : '',
   sequences: s.sequences.map((q) => ({
     kind: q.kind,
     prefix: q.prefix,
@@ -149,6 +151,7 @@ export function formToPatch(f: Form): { patch: SettingsUpdate; errors: Record<st
       bankAccountNumber: f.bankAccountNumber,
       yearStart,
       yearEffectiveFrom: f.yearEffectiveFrom,
+      stopDoubleBooking: f.stopDoubleBooking === 'on',
       sequences,
     },
   };
@@ -422,6 +425,34 @@ function SettingsForm({ initial }: { initial: SettingsDto }) {
                 </li>
               );
             })}
+          </List>
+        </Section>
+
+        <Section
+          header="Schedule"
+          footer={
+            form.stopDoubleBooking === 'on'
+              ? 'Nobody can be booked into two appointments at the same time. Bookings made in Google Calendar aren’t stopped.'
+              : 'Double bookings are allowed, with a warning when you make one.'
+          }
+        >
+          <List className="form-list">
+            <li>
+              <label className="row">
+                <span className="row__main">
+                  <span className="row__title">Stop double bookings</span>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="switch"
+                  checked={form.stopDoubleBooking === 'on'}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, stopDoubleBooking: e.target.checked ? 'on' : '' }))
+                  }
+                />
+              </label>
+            </li>
           </List>
         </Section>
 

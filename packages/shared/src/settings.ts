@@ -62,6 +62,8 @@ export const settingsUpdate = z
       .refine(validMonthDay, 'That day isn’t in that month'),
     /** The year start applies from this date; earlier periods keep the calendar-year rule. */
     yearEffectiveFrom: z.iso.date(),
+    /** S1: refuse a booking that overlaps the same person's other booking. */
+    stopDoubleBooking: z.boolean(),
   })
   .partial();
 
@@ -105,6 +107,8 @@ export interface SettingsDto {
   /** Reporting year start (MM-DD) and the date it applies from. */
   yearStart: string;
   yearEffectiveFrom: string;
+  /** S1: when on, a person can't be booked into two overlapping appointments. */
+  stopDoubleBooking: boolean;
   sequences: SequenceDto[];
 }
 
