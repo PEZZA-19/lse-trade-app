@@ -1420,6 +1420,20 @@ Done:
   (2333fdf); imports accept rows pasted straight from Google Sheets/Excel (tab-separated) and
   semicolon files, for customers, price list and supplier bills (afe53d9); the sheet
   accessibility check now covers Add Note and Import Customers (2fd9a56).
+- **Stock levels** (1c75693, bde8d9f, ef5e255, S2, owner): a price list item can carry how many
+  are in stock and a reorder level (Item › Track Stock… / Change Stock… / Stop Tracking Stock).
+  At or below the level it says "Time to reorder", shows under Price List › Low Stock, and Today
+  shows an "Items to reorder" tile. Low Stock › Reorder List Spreadsheet saves the low items by
+  supplier with a blank To order column. Counts are typed by hand for now (Q66).
+- **Typed work kept for new enquiries and customers too** (cb1c3ec, 5383013, M1): a half-filled
+  New Enquiry or New Customer form is still there after closing the sheet or the app; Clear or
+  adding it empties it.
+- **Settings › Your data says when everything was last downloaded and by whom** (2471941).
+- Imports: Get a Blank Template on Import Customers and Import Price List (0187133, a0ac3aa);
+  the customers.csv from Download All Data imports straight back, leaving out archived customers
+  (923869c, c35b602).
+- Test fixes: some API tests read the clock twice and failed now and then by a millisecond; they
+  read it once now (566aae9, fb80b74).
 - Test data note: the dev database had built up hundreds of test jobs over the weeks, which made
   the Reports e2e miss the seeded "Barn rewire" job (only the newest are listed) and left the
   labour rate at 47.50 after an interrupted run. Rebuilt lse_dev from a fresh seed (11:30).
@@ -1437,3 +1451,6 @@ Defaults chosen this session (reversible; Joe to confirm):
 - Q65 (new): customer import is owner only, and a name or email already in the app means the
   line is left out (never merged). Should it offer to fill in missing details on the existing
   customer instead? Sites and contacts aren't imported yet (address goes to the billing address).
+- Q66 (new): stock counts are typed by hand and only the owner changes them. Should applying a
+  supplier bill allocated to Stock add to the count, and using an item on a job take it off? And
+  should the team be able to update counts from the van?
