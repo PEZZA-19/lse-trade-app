@@ -1405,6 +1405,12 @@ Done:
   default. When on, nobody can be booked into overlapping appointments: the booking sheet says
   so and greys out Book, and the server refuses it (new, moved or reassigned bookings), naming
   the other job and time. Google Calendar bookings aren't stopped. The demo follows it too.
+- **Never lose typed work** (1154989, M1): Add Note and Add to Checklist keep what's typed on the
+  phone as you type. Reopening shows it with "Not added yet: kept on this phone from …" and
+  Clear. Cleared once added, after 14 days, and on signing out.
+- **Performance budget** (3de755b, S5): `pnpm size` (run by `pnpm check`) fails if the first load
+  passes 200 KB JS / 40 KB CSS gzipped, or a later screen passes 150 KB (PDF tools 600 KB).
+  Today 183.6 KB JS, 10.9 KB CSS.
 - Test data note: the dev database had built up hundreds of test jobs over the weeks, which made
   the Reports e2e miss the seeded "Barn rewire" job (only the newest are listed) and left the
   labour rate at 47.50 after an interrupted run. Rebuilt lse_dev from a fresh seed (11:30).
