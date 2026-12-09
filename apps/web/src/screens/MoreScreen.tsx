@@ -1,5 +1,5 @@
-import { canSee, formatPence } from '@lse/shared';
-import { useInvoices } from '../api/billing';
+import { canSee, formatPence, isLowStock } from '@lse/shared';
+import { useInvoices, usePriceList } from '../api/billing';
 import {
   IconCalendar,
   IconCheckCircle,
@@ -16,7 +16,7 @@ import {
   IconChart,
   IconBusiness,
 } from '../components/icons';
-import { useAccess } from '../api/hooks';
+import { useAccess, useSession } from '../api/hooks';
 import { useBills } from '../api/bills';
 import { useEnquiryCounts, useProposalCounts } from '../api/inbox';
 import { useSync } from '../offline';
@@ -37,6 +37,10 @@ export function MoreScreen() {
   const toCheck = useBills('draft', undefined, money).data?.length ?? 0;
   const pending = useProposalCounts().data?.pending ?? 0;
   const todo = useEnquiryCounts().data?.todo ?? 0;
+  const isOwner = useSession().data?.role === 'owner';
+  const lowStock = (usePriceList('', false, isOwner && pricing).data ?? []).filter(
+    isLowStock,
+  ).length;
   return (
     <Page title="More">
       <Section header="Inbox">
@@ -123,7 +127,11 @@ export function MoreScreen() {
                     to="/price-list"
                     lead={icon(IconTag)}
                     title="Price List"
-                    sub="Materials, suppliers, cost and markup"
+                    sub={
+                      lowStock
+                        ? lowStock + (lowStock === 1 ? ' item' : ' items') + ' to reorder'
+                        : 'Materials, suppliers, cost and markup'
+                    }
                   />
                 </li>
                 <li>

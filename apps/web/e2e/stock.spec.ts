@@ -28,6 +28,8 @@ test('stock levels: track a count, see it under Low Stock, stop tracking', async
   await expect(stock).toContainText('2 each');
   await expect(stock).toContainText('5 each');
 
+  await page.goto('/more');
+  await expect(page.getByRole('list', { name: 'Pricing' })).toContainText(/\d+ items? to reorder/);
   // Today says something needs reordering; it opens the Price List's Low Stock.
   await page.goto('/');
   await page
