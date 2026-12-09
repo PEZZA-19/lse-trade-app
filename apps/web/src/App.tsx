@@ -12,13 +12,9 @@ import { JobScreen } from './screens/JobScreen';
 import { MoreScreen } from './screens/MoreScreen';
 import { ScheduleScreen } from './screens/schedule/ScheduleScreen';
 import { JobsScreen } from './screens/JobsScreen';
-import { QuoteScreen } from './screens/QuoteScreen';
 import { QuotesScreen } from './screens/QuotesScreen';
 import { SignInScreen, VerifyScreen } from './screens/SignInScreen';
-import { MyTimeScreen } from './screens/MyTimeScreen';
 import { SyncScreen } from './screens/SyncScreen';
-import { InvoiceScreen } from './screens/invoices/InvoiceScreen';
-import { InvoicesScreen } from './screens/invoices/InvoicesScreen';
 
 /*
  * Office screens (books, reports, bills, settings, pricing) load on first use, so the field
@@ -47,6 +43,18 @@ const SupplierScreen = lazy(() =>
 );
 const SuppliersScreen = lazy(() =>
   import('./screens/bills/SuppliersScreen').then((m) => ({ default: m.SuppliersScreen })),
+);
+const InvoiceScreen = lazy(() =>
+  import('./screens/invoices/InvoiceScreen').then((m) => ({ default: m.InvoiceScreen })),
+);
+const InvoicesScreen = lazy(() =>
+  import('./screens/invoices/InvoicesScreen').then((m) => ({ default: m.InvoicesScreen })),
+);
+const MyTimeScreen = lazy(() =>
+  import('./screens/MyTimeScreen').then((m) => ({ default: m.MyTimeScreen })),
+);
+const QuoteScreen = lazy(() =>
+  import('./screens/QuoteScreen').then((m) => ({ default: m.QuoteScreen })),
 );
 const StatementsScreen = lazy(() =>
   import('./screens/invoices/StatementsScreen').then((m) => ({ default: m.StatementsScreen })),
