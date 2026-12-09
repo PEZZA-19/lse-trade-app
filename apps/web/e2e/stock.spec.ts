@@ -17,7 +17,9 @@ test('stock levels: track a count, see it under Low Stock, stop tracking', async
   await sheet.getByLabel('In stock').fill('-1');
   await expect(sheet.getByText('Enter a number, 0 or more')).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled();
-  await sheet.getByLabel('In stock').fill('2');
+  await sheet.getByLabel('In stock').fill('3');
+  await sheet.getByRole('button', { name: 'Used 1' }).click();
+  await expect(sheet.getByLabel('In stock')).toHaveValue('2');
   await sheet.getByLabel('Reorder at').fill('5');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Stock saved')).toBeVisible();

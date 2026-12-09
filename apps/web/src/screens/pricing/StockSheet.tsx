@@ -22,6 +22,8 @@ export function StockSheet(props: { item: PriceItemDetailDto; onClose: () => voi
   const fields = save.error instanceof ApiError ? save.error.fields : {};
   const tracked = it.stockQtyMilli != null || it.reorderAtMilli != null;
 
+  // Quick adjustments to the typed count (saved with Save).
+  const step = (by: number) => setQty(formatQty(Math.max(0, (qtyMilli ?? 0) + by)));
   const submit = () =>
     save.mutate(
       { stockQtyMilli: qtyMilli, reorderAtMilli: reorderMilli },
@@ -74,6 +76,22 @@ export function StockSheet(props: { item: PriceItemDetailDto; onClose: () => voi
           />
         </List>
       </Section>
+      <div className="button-pair" role="group" aria-label="Adjust the count">
+        <Button
+          variant="secondary"
+          disabled={qtyMilli == null || qtyMilli < 1000}
+          onClick={() => step(-1000)}
+        >
+          Used 1
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={qtyMilli == null && !!qty.trim()}
+          onClick={() => step(1000)}
+        >
+          Add 1
+        </Button>
+      </div>
       {tracked && (
         <Button
           variant="secondary"
