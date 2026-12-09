@@ -1,5 +1,5 @@
 import { moveItem, STAGE_COLOURS, type JobStageDto, type StageColour } from '@lse/shared';
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useState } from 'react';
 import { ApiError } from '../api/client';
 import {
   useCreateStage,
@@ -13,6 +13,7 @@ import { Sheet } from '../components/Sheet';
 import { IconGrip } from '../components/icons';
 import { StageDot, StagePill } from '../components/Stage';
 import { useToast } from '../components/Toast';
+import { useDragReorder } from '../components/useDragReorder';
 import {
   Button,
   ButtonRow,
@@ -115,16 +116,6 @@ export function JobStagesSection() {
   );
 }
 
-interface StageDrag {
-  id: string;
-  pointerId: number;
-  from: number;
-  to: number;
-  y: number;
-  dy: number;
-  rowH: number;
-}
-
 /**
  * Reorder mode (like editing a list in iOS): each row has a grip. Drag it with a finger or the
  * mouse, or focus it and press the arrow keys. Each drop is saved at once; if the server refuses,
@@ -133,78 +124,26 @@ interface StageDrag {
 function ReorderList({ stages }: { stages: JobStageDto[] }) {
   const reorder = useReorderStages();
   const toast = useToast();
-  const [drag, setDragState] = useState<StageDrag | null>(null);
-  const dragRef = useRef<StageDrag | null>(null);
-  const setDrag = (d: StageDrag | null) => {
-    dragRef.current = d;
-    setDragState(d);
-  };
-  const ids = stages.map((s) => s.id);
-  const shown = drag ? moveItem(stages, drag.from, drag.to) : stages;
-
-  const commit = (from: number, to: number) => {
-    if (from === to || to < 0 || to >= stages.length) return;
-    const next = moveItem(ids, from, to);
-    reorder.mutate(next, {
-      onSuccess: () => toast.show(`“${stages[from]!.name}” moved to position ${to + 1}`),
-      onError: (e) => toast.show(`Order not changed. ${e.message}`, { tone: 'error' }),
-    });
-  };
-
-  const down = (i: number, e: PointerEvent<HTMLButtonElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const row = e.currentTarget.closest('li');
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    setDrag({
-      id: stages[i]!.id,
-      pointerId: e.pointerId,
-      from: i,
-      to: i,
-      y: e.clientY,
-      dy: 0,
-      rowH: row?.getBoundingClientRect().height || 56,
-    });
-  };
-  const move = (e: PointerEvent<HTMLButtonElement>) => {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    const dy = e.clientY - d.y;
-    const to = Math.max(0, Math.min(stages.length - 1, d.from + Math.round(dy / d.rowH)));
-    setDrag({ ...d, dy, to });
-  };
-  const up = (e: PointerEvent<HTMLButtonElement>) => {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    setDrag(null);
-    commit(d.from, d.to);
-  };
-  const key = (i: number, e: KeyboardEvent<HTMLButtonElement>) => {
-    const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : null;
-    if (to === null) return;
-    e.preventDefault();
-    commit(i, to);
-    // Keep focus on the same stage's grip after it moves.
-    const id = stages[i]!.id;
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLButtonElement>(`[data-grip="${id}"]`)?.focus(),
-    );
-  };
+  const { shown, grip, lifted } = useDragReorder(stages, (from, to) =>
+    reorder.mutate(
+      moveItem(
+        stages.map((s) => s.id),
+        from,
+        to,
+      ),
+      {
+        onSuccess: () => toast.show(`“${stages[from]!.name}” moved to position ${to + 1}`),
+        onError: (e) => toast.show(`Order not changed. ${e.message}`, { tone: 'error' }),
+      },
+    ),
+  );
 
   return (
     <>
       <List label="Job stages, in order" className="reorder-list">
         {shown.map((s, i) => {
-          const lifted = drag?.id === s.id;
           return (
-            <li
-              key={s.id}
-              className={lifted ? 'is-lifted' : undefined}
-              style={
-                lifted
-                  ? { transform: `translateY(${drag.dy - (drag.to - drag.from) * drag.rowH}px)` }
-                  : undefined
-              }
-            >
+            <li key={s.id} {...lifted(s.id)}>
               <StaticRow>
                 <StageDot colour={s.colour} />
                 <span className="row__main">
@@ -213,14 +152,9 @@ function ReorderList({ stages }: { stages: JobStageDto[] }) {
                 <button
                   type="button"
                   className="reorder-grip"
-                  data-grip={s.id}
                   aria-label={`Move ${s.name}, position ${i + 1} of ${stages.length}`}
                   aria-describedby="reorder-help"
-                  onPointerDown={(e) => down(stages.indexOf(s), e)}
-                  onPointerMove={move}
-                  onPointerUp={up}
-                  onPointerCancel={() => setDrag(null)}
-                  onKeyDown={(e) => key(i, e)}
+                  {...grip(s.id)}
                 >
                   <IconGrip width={22} height={22} />
                 </button>

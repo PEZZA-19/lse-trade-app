@@ -1,4 +1,4 @@
-import type { JobTaskDto } from '@lse/shared';
+import { moveItem, type JobTaskDto } from '@lse/shared';
 import { useMemo, useState } from 'react';
 import { useMe } from '../../api/hooks';
 import {
@@ -6,12 +6,15 @@ import {
   useAddTasks,
   useDeleteTask,
   useMoveTask,
+  useReorderTasks,
   useTasks,
   useTickTask,
   useUpdateTask,
 } from '../../api/jobDetail';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import { IconGrip } from '../../components/icons';
+import { useDragReorder } from '../../components/useDragReorder';
 import { Button, ButtonRow, List, Pill, Section, TextAreaField } from '../../components/ui';
 import { usePendingAdds, useSync } from '../../offline';
 import { formatDateTime } from '../syncFormat';
@@ -35,6 +38,15 @@ export function TasksSection({ job }: { job: Job }) {
   const [editing, setEditing] = useState<JobTaskDto | null>(null);
   const canRecord = !!me.data && me.data.role !== 'accountant';
   const list = tasks.data ?? [];
+  const reorder = useReorderTasks(job.id);
+  // Anyone working on the job puts the list in working order (Move Up / Move Down stay in Edit).
+  const { shown, grip, lifted } = useDragReorder(list, (from, to) =>
+    reorder.mutate(moveItem(list, from, to), {
+      onSuccess: () => toast.show(`“${list[from]!.text}” moved to position ${to + 1}`),
+      onError: (e) => toast.show(`Order not changed. ${e.message}`, { tone: 'error' }),
+    }),
+  );
+  const canReorder = canRecord && list.length > 1;
 
   // Ticks made here with no signal, newest last: task id -> done.
   const unsent = useMemo(() => {
@@ -77,12 +89,17 @@ export function TasksSection({ job }: { job: Job }) {
             : undefined
       }
     >
-      <List label="Checklist">
-        {list.map((t) => {
+      <List label="Checklist" className="reorder-list">
+        {shown.map((t, i) => {
           const done = isDone(t);
           const pending = unsent.has(t.id);
+          const lift = lifted(t.id);
           return (
-            <li key={t.id} className="task-row">
+            <li
+              key={t.id}
+              className={['task-row', lift.className].filter(Boolean).join(' ')}
+              style={lift.style}
+            >
               <button
                 type="button"
                 role="checkbox"
@@ -129,6 +146,17 @@ export function TasksSection({ job }: { job: Job }) {
                   Edit
                 </button>
               )}
+              {canReorder && (
+                <button
+                  type="button"
+                  className="reorder-grip task__grip"
+                  aria-label={`Move “${t.text}”, position ${i + 1} of ${list.length}`}
+                  aria-describedby="task-reorder-help"
+                  {...grip(t.id)}
+                >
+                  <IconGrip width={22} height={22} />
+                </button>
+              )}
             </li>
           );
         })}
@@ -148,6 +176,11 @@ export function TasksSection({ job }: { job: Job }) {
           </li>
         )}
       </List>
+      {canReorder && (
+        <span id="task-reorder-help" className="visually-hidden">
+          Drag to put the list in order, or use the up and down arrow keys.
+        </span>
+      )}
       {adding && <AddTasksSheet job={job} onClose={() => setAdding(false)} />}
       {editing && (
         <EditTaskSheet

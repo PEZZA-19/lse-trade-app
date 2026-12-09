@@ -6,6 +6,7 @@ import {
   type JobTaskDto,
   type ChecklistTemplate,
   type jobTaskCreate,
+  type jobTaskOrder,
   type jobTaskUpdate,
   type JobPhotoDto,
   canSee,
@@ -495,6 +496,36 @@ export async function updateTask(
     }
   }
   return listTasks(tx, t.jobId);
+}
+
+/**
+ * Puts the whole checklist in a new order (dragged on the job). Anyone working on the job may,
+ * like Move Up / Move Down. If an item was added or removed elsewhere meanwhile, nothing changes
+ * and the answer says so (409), so a stale list never scrambles someone else's order.
+ */
+export async function reorderTasks(
+  tx: Tx,
+  auth: Auth,
+  jobId: string,
+  input: z.output<typeof jobTaskOrder>,
+) {
+  assertCanRecord(auth);
+  await assertJobVisible(tx, jobId);
+  await lockJob(tx, jobId);
+  const current = await tx<{ id: string }[]>`SELECT id FROM job_tasks WHERE job_id = ${jobId}`;
+  const known = new Set(current.map((t) => t.id));
+  if (input.ids.length !== known.size || input.ids.some((x) => !known.has(x)))
+    throw conflict(
+      'checklist_changed',
+      'The checklist was changed on another phone just now. Here it is as it stands; try again.',
+    );
+  const positions = input.ids.map((_, i) => i);
+  await tx`
+    UPDATE job_tasks t SET position = v.pos
+      FROM unnest(${input.ids}::uuid[], ${positions}::int[]) AS v(id, pos)
+     WHERE t.id = v.id AND t.position IS DISTINCT FROM v.pos`;
+  await audit(tx, auth, 'task_reorder', 'job', jobId, { count: input.ids.length });
+  return listTasks(tx, jobId);
 }
 
 export async function deleteTask(tx: Tx, auth: Auth, id: string) {

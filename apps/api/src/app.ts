@@ -66,6 +66,7 @@ import {
   jobNoteCreate,
   jobTaskCreate,
   checklistTemplates,
+  jobTaskOrder,
   jobTaskUpdate,
   photoUpload,
   supplierInput,
@@ -1187,6 +1188,11 @@ export function createApp(deps: AppDeps) {
     return createdOnce(c, `job-task:${id}:${JSON.stringify(input)}`, (tx) =>
       jobDetail.addTasks(tx, c.var.auth, id, input),
     );
+  });
+  app.put('/api/jobs/:id/tasks/order', async (c) => {
+    const id = uuidParam(c);
+    const input = parse(jobTaskOrder, await jsonBody(c.req));
+    return c.json(await c.var.tx((tx) => jobDetail.reorderTasks(tx, c.var.auth, id, input)));
   });
   app.patch('/api/tasks/:id', async (c) => {
     const id = uuidParam(c);

@@ -99,6 +99,16 @@ export const jobTaskUpdate = z
     'Nothing to change',
   );
 
+/** The whole checklist in its new order (drag to reorder): every item of the job, once. */
+export const jobTaskOrder = z.object({
+  ids: z
+    .array(z.uuid())
+    .min(1)
+    .max(500)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each item once'),
+});
+export type JobTaskOrder = z.input<typeof jobTaskOrder>;
+
 /** A saved checklist the business uses often, added to a job in one tap. */
 export const checklistTemplate = z.object({
   name: z.string().trim().min(1, 'Give it a name').max(60),

@@ -3094,6 +3094,11 @@ a.btn {
   color: var(--accent-ink, var(--accent));
   font: var(--text-body);
 }
+.task__grip {
+  /* Beside Edit, inside the row's padding (the stages grip sits flush right instead). */
+  align-self: center;
+  margin: 0 var(--space-2) 0 0;
+}
 .task__edit:focus-visible,
 .task:focus-visible {
   outline: 2px solid var(--accent);

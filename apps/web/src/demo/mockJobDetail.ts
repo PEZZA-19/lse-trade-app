@@ -4,6 +4,7 @@ import {
   jobLineUpdate,
   jobNoteCreate,
   jobTaskCreate,
+  jobTaskOrder,
   jobTaskUpdate,
   photoUpload,
   sellFromCost,
@@ -212,6 +213,19 @@ export function jobDetailRoute(
     if (sub === 'tasks') {
       job(id);
       if (method === 'GET') return tasksFor(c, id);
+      if (method === 'PUT' && seg[3] === 'order') {
+        // Same rule as the server: the whole list, every item once, or nothing changes.
+        const { ids } = c.parse(jobTaskOrder, body);
+        const mine = (c.db.tasks ?? []).filter((t) => t.jobId === id);
+        if (ids.length !== mine.length || mine.some((t) => !ids.includes(t.id)))
+          c.fail(
+            409,
+            'checklist_changed',
+            'The checklist was changed on another phone just now. Here it is as it stands; try again.',
+          );
+        for (const t of mine) t.position = ids.indexOf(t.id);
+        return tasksFor(c, id);
+      }
       if (method === 'POST') {
         const p = c.parse(jobTaskCreate, body);
         const tasks = (c.db.tasks ??= []);

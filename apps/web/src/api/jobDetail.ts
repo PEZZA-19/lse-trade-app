@@ -165,6 +165,29 @@ export function useMoveTask(jobId: string) {
     onSuccess: (t) => qc.setQueryData(['job-tasks', jobId], t),
   });
 }
+/**
+ * Drag to reorder: the list shows the new order at once; if the server refuses (no signal, or
+ * the checklist changed on another phone) the saved order comes back.
+ */
+export function useReorderTasks(jobId: string) {
+  const qc = useQueryClient();
+  const key = ['job-tasks', jobId];
+  return useMutation({
+    mutationFn: (tasks: JobTaskDto[]) =>
+      api<JobTaskDto[]>('PUT', `/jobs/${jobId}/tasks/order`, { ids: tasks.map((t) => t.id) }),
+    onMutate: async (tasks) => {
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<JobTaskDto[]>(key);
+      qc.setQueryData(key, tasks);
+      return { before };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(key, ctx.before);
+      void qc.invalidateQueries({ queryKey: key });
+    },
+    onSuccess: (t) => qc.setQueryData(key, t),
+  });
+}
 export function useDeleteTask(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
