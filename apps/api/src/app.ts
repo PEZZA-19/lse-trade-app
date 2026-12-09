@@ -120,6 +120,7 @@ import * as bills from './services/bills';
 import * as creditNotes from './services/creditNotes';
 import * as billRead from './services/billRead';
 import * as reports from './services/reports';
+import * as dataExport from './services/dataExport';
 import * as business from './services/business';
 import * as expenses from './services/expenses';
 import * as bank from './services/bank';
@@ -319,6 +320,15 @@ export function createApp(deps: AppDeps) {
 
   /* ----------------------------- settings ---------------------------- */
   app.get('/api/settings', async (c) => c.json(await c.var.tx((tx) => settings.getSettings(tx))));
+  // A full takeaway of the business's data: CSV files in one ZIP (owner only).
+  app.get('/api/data-export', async (c) => {
+    const r = await c.var.tx((tx) => dataExport.exportAll(tx, c.var.auth));
+    return c.body(r.bytes as unknown as ArrayBuffer, 200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(r.fileName),
+      'Cache-Control': 'private, no-store',
+    });
+  });
   app.get('/api/settings/readiness', async (c) =>
     c.json(await c.var.tx((tx) => settings.getReadiness(tx))),
   );

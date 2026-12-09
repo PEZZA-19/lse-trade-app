@@ -191,6 +191,8 @@ test('drag a stage by its grip with the mouse', async ({ page, isMobile }) => {
     await page.goto('/settings');
     await page.getByRole('button', { name: 'Change order' }).click();
     const grip = page.getByRole('button', { name: /^Move Unassigned, position 1 of/ });
+    // Keep the drag well inside the window, away from the edges that scroll the page.
+    await grip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const box = (await grip.boundingBox())!;
     const row = (await page
       .getByRole('list', { name: 'Job stages, in order' })

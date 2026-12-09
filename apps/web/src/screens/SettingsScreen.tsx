@@ -159,7 +159,6 @@ export function SettingsScreen() {
   return (
     <Page title="Settings" back={{ label: 'More', to: '/more' }}>
       {settings.data ? (
-        // Remount the form when the saved settings change identity (e.g. after reload).
         <SettingsForm initial={settings.data} />
       ) : settings.isError ? (
         <p role="alert">{settings.error.message}</p>
@@ -167,6 +166,7 @@ export function SettingsScreen() {
         <ListSkeleton rows={6} />
       )}
       <JobStagesSection />
+      <DataExportSection />
       <AccountSection />
     </Page>
   );
@@ -185,6 +185,17 @@ function SettingsForm({ initial }: { initial: SettingsDto }) {
     () => JSON.stringify(form) !== JSON.stringify(savedForm),
     [form, savedForm],
   );
+  // Fresh settings from the server (e.g. the saved copy on the phone was older):
+  // show them, unless the user is part-way through changing something.
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    const fresh = toForm(initial);
+    if (!dirty && JSON.stringify(fresh) !== JSON.stringify(savedForm)) {
+      setForm(fresh);
+      setSavedForm(fresh);
+    }
+  }
   const serverFields = update.error instanceof ApiError ? update.error.fields : {};
   const err = (k: string) => localErrors[k] ?? serverFields[k];
   const set = (k: keyof Omit<Form, 'sequences'>) => (e: { target: { value: string } }) =>
@@ -490,6 +501,72 @@ const formatDay = (iso: string) =>
         timeZone: 'UTC',
       })
     : 'the date below';
+
+/**
+ * Download All Data: every record as CSV files in one ZIP (reviews M10, no lock-in). Owner only,
+ * needs signal; on a phone it opens the share sheet (save to Files), on a computer it downloads.
+ */
+function DataExportSection() {
+  const session = useSession();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (session.data?.role !== 'owner' || import.meta.env.VITE_DEMO === '1') return null;
+  const download = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/data-export', { credentials: 'same-origin' });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        throw new Error(body?.error?.message ?? 'Couldn’t make the download. Try again.');
+      }
+      const cd = res.headers.get('content-disposition') ?? '';
+      const m = /filename\*=UTF-8''([^;]+)/.exec(cd);
+      const name = m ? decodeURIComponent(m[1]!) : 'LSE Trade data.zip';
+      const file = new File([await res.blob()], name, { type: 'application/zip' });
+      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+      if (nav.canShare?.({ files: [file] }) && /iPhone|iPad|Android/.test(navigator.userAgent)) {
+        await nav.share({ files: [file], title: name }).catch(() => undefined);
+      } else {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        toast.show('Saved ' + name);
+      }
+    } catch (e) {
+      setError(
+        e instanceof TypeError
+          ? 'No signal. The download needs a connection.'
+          : (e as Error).message,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section
+      header="Your data"
+      footer="Everything in the app (customers, jobs, quotes, invoices, payments, bills, time and more) as spreadsheet files in one ZIP. Yours to keep or take elsewhere at any time."
+    >
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <Button variant="secondary" block loading={busy} onClick={() => void download()}>
+        Download All Data
+      </Button>
+    </Section>
+  );
+}
 
 function AccountSection() {
   const session = useSession();
