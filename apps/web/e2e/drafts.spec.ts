@@ -43,3 +43,29 @@ test('a note typed but not added is kept on the phone through closing and reload
   await sheet.getByRole('button', { name: 'Clear' }).click();
   await expect(sheet.getByLabel('Note')).toHaveValue('');
 });
+
+test('a phone enquiry being typed is kept through closing the sheet, and cleared once added', async ({
+  page,
+}) => {
+  const name = 'Draft Caller ' + Date.now();
+  await page.goto('/enquiries');
+  await page.getByRole('button', { name: 'New enquiry' }).click();
+  let sheet = page.getByRole('dialog', { name: 'New Enquiry' });
+  await sheet.getByLabel('Name').fill(name);
+  await sheet.getByLabel('Phone').fill('07700 900123');
+  await sheet.getByLabel('What they need').fill('Outside light keeps tripping');
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'New enquiry' }).click();
+  sheet = page.getByRole('dialog', { name: 'New Enquiry' });
+  await expect(sheet.getByLabel('Name')).toHaveValue(name);
+  await expect(sheet.getByLabel('What they need')).toHaveValue('Outside light keeps tripping');
+  await expect(sheet.getByTestId('draft-hint')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Add' }).click();
+  await expect(page).toHaveURL(/\/enquiries\/[0-9a-f-]+$/);
+  await page.goto('/enquiries');
+  await page.getByRole('button', { name: 'New enquiry' }).click();
+  sheet = page.getByRole('dialog', { name: 'New Enquiry' });
+  await expect(sheet.getByLabel('Name')).toHaveValue('');
+  await expect(sheet.getByTestId('draft-hint')).toHaveCount(0);
+});

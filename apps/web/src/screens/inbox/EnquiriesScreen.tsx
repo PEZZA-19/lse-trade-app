@@ -1,5 +1,7 @@
 import { ENQUIRY_SOURCE_LABELS, type EnquiryCreate } from '@lse/shared';
 import { useState } from 'react';
+import { DraftHint } from '../../components/DraftHint';
+import { useDraft } from '../../lib/draft';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
 import { useCreateEnquiry, useEnquiries } from '../../api/inbox';
@@ -107,31 +109,50 @@ const SOURCES: { value: 'phone' | 'email' | 'manual'; label: string }[] = [
   { value: 'manual', label: 'In Person' },
 ];
 
+type EnquiryForm = Required<Pick<EnquiryCreate, 'name' | 'message'>> & {
+  email: string;
+  phone: string;
+  address: string;
+  source: 'phone' | 'email' | 'manual';
+};
+const EMPTY_ENQUIRY: EnquiryForm = {
+  name: '',
+  email: '',
+  phone: '',
+  address: '',
+  message: '',
+  source: 'phone',
+};
+
 export function NewEnquirySheet(props: { onClose: () => void }) {
   const create = useCreateEnquiry();
   const navigate = useNavigate();
   const toast = useToast();
-  const [f, setF] = useState<
-    Required<Pick<EnquiryCreate, 'name' | 'message'>> & {
-      email: string;
-      phone: string;
-      address: string;
-      source: 'phone' | 'email' | 'manual';
+  // Kept on the phone while it's typed (often during the call), until it's added.
+  const draft = useDraft('enquiry:new');
+  const [f, setFState] = useState<EnquiryForm>(() => {
+    try {
+      return draft.text
+        ? { ...EMPTY_ENQUIRY, ...(JSON.parse(draft.text) as EnquiryForm) }
+        : EMPTY_ENQUIRY;
+    } catch {
+      return EMPTY_ENQUIRY;
     }
-  >({
-    name: '',
-    email: '',
-    phone: '',
-    address: '',
-    message: '',
-    source: 'phone',
   });
+  const setF = (next: EnquiryForm) => {
+    setFState(next);
+    const typed = [next.name, next.email, next.phone, next.address, next.message].some((v) =>
+      v.trim(),
+    );
+    draft.setText(typed ? JSON.stringify(next) : '');
+  };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF({ ...f, [k]: e.target.value });
   const fields = create.error instanceof ApiError ? create.error.fields : {};
   const submit = () =>
     create.mutate(f, {
       onSuccess: (e) => {
+        draft.done();
         toast.show('Enquiry added to To Do');
         props.onClose();
         navigate(`/enquiries/${e.id}`);
@@ -199,6 +220,13 @@ export function NewEnquirySheet(props: { onClose: () => void }) {
           />
         </List>
       </Section>
+      <DraftHint
+        at={draft.keptAt}
+        onClear={() => {
+          draft.clear();
+          setFState(EMPTY_ENQUIRY);
+        }}
+      />
       {create.isError && !Object.keys(fields).length && (
         <p className="field-error" role="alert">
           {create.error.message}
