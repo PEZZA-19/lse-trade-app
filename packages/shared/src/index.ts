@@ -27,3 +27,4 @@ export * from './ledger';
 export * from './calendarSync';
 export * from './bank';
 export * from './zip';
+export * from './customerImport';

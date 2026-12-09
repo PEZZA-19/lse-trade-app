@@ -3,6 +3,7 @@ import {
   logoUpload,
   contactInput,
   customerCreate,
+  customerImport,
   customerUpdate,
   jobCreate,
   appointmentCreate,
@@ -394,6 +395,11 @@ export function createApp(deps: AppDeps) {
     return createdOnce(c, `customer:${JSON.stringify(input)}`, (tx) =>
       customers.createCustomer(tx, c.var.auth, input),
     );
+  });
+  // S7: customers from a spreadsheet; dryRun (the default) shows what would happen.
+  app.post('/api/customers/import', async (c) => {
+    const input = parse(customerImport, await jsonBody(c.req));
+    return c.json(await c.var.tx((tx) => customers.importCustomers(tx, c.var.auth, input)));
   });
   app.get('/api/customers/:id', async (c) => {
     const id = uuidParam(c);

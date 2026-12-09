@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { PendingCreates } from '../components/PendingCreates';
-import { useCustomers } from '../api/hooks';
+import { useCustomers, useSession } from '../api/hooks';
 import { IconCustomers, IconMail, IconPhone, IconPlus } from '../components/icons';
 import { SwipeRow, type SwipeAction } from '../components/SwipeRow';
 import {
@@ -17,6 +17,7 @@ import {
 } from '../components/ui';
 import { initials } from '../lib/status';
 import { useDebounced } from '../lib/useDebounced';
+import { ImportCustomersSheet } from './sheets/ImportCustomersSheet';
 import { NewCustomerSheet } from './sheets/NewCustomerSheet';
 import { NewJobSheet } from './sheets/NewJobSheet';
 import { NewQuoteSheet } from './sheets/NewQuoteSheet';
@@ -27,6 +28,8 @@ export function CustomersScreen() {
   const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') ?? '');
   const q = useDebounced(search.trim());
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const isOwner = useSession().data?.role === 'owner';
   const [waiting, setWaiting] = useState<{ ref: string; name: string } | null>(null);
   const [start, setStart] = useState<{ ref: string; kind: 'quote' | 'job' } | null>(null);
   // ?archived=1: the customers put away with Archive (restore them from their page).
@@ -160,8 +163,17 @@ export function CustomersScreen() {
       {!archived && !q && (
         <p className="list-link">
           <Link to="/customers?archived=1">Archived Customers</Link>
+          {isOwner && (
+            <>
+              {' · '}
+              <button type="button" className="link-button" onClick={() => setImporting(true)}>
+                Import from a Spreadsheet…
+              </button>
+            </>
+          )}
         </p>
       )}
+      {importing && <ImportCustomersSheet open onClose={() => setImporting(false)} />}
       <NewCustomerSheet open={adding} onClose={() => setAdding(false)} />
     </Page>
   );

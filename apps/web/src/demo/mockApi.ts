@@ -22,6 +22,8 @@ import {
   type InvoiceSummaryDto,
   contactInput,
   customerCreate,
+  customerImport,
+  sameNameKey,
   customerUpdate,
   jobCreate,
   jobUpdate,
@@ -968,6 +970,63 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
         .filter((c) => !!c.archivedAt === archived && matches(q, c.name, c.email, c.phone))
         .sort((x, y) => x.name.localeCompare(y.name, 'en', { sensitivity: 'base' }));
       return { items, total: items.length };
+    }
+    if (method === 'POST' && id === 'import') {
+      // S7, as on the server: leave out anyone already here (name or email) or earlier in the file.
+      const input = parse(customerImport, body);
+      const names = new Map(db!.customers.map((c) => [sameNameKey(c.name), c.name]));
+      const emails = new Map(
+        db!.customers.filter((c) => c.email).map((c) => [c.email!.toLowerCase(), c.name]),
+      );
+      const fileNames = new Map<string, number>();
+      const fileEmails = new Map<string, number>();
+      const added: { row: number; name: string }[] = [];
+      const skipped: { row: number; name: string; reason: string }[] = [];
+      for (const r of input.rows) {
+        const ok = customerCreate.safeParse({ ...r, sites: [], contacts: [] });
+        if (!ok.success) {
+          skipped.push({
+            row: r.row,
+            name: r.name,
+            reason: ok.error.issues[0]?.message ?? 'Not valid',
+          });
+          continue;
+        }
+        const key = sameNameKey(r.name);
+        const email = ok.data.email;
+        const reason = names.has(key)
+          ? 'Already in the app: ' + names.get(key)
+          : email && emails.has(email)
+            ? 'Same email as ' + emails.get(email) + ', already in the app'
+            : fileNames.has(key)
+              ? 'Same name as line ' + fileNames.get(key)
+              : email && fileEmails.has(email)
+                ? 'Same email as line ' + fileEmails.get(email)
+                : null;
+        if (reason) {
+          skipped.push({ row: r.row, name: r.name, reason });
+          continue;
+        }
+        fileNames.set(key, r.row);
+        if (email) fileEmails.set(email, r.row);
+        added.push({ row: r.row, name: ok.data.name });
+        if (!input.dryRun)
+          db!.customers.push({
+            id: uid(),
+            name: ok.data.name,
+            email: ok.data.email,
+            phone: ok.data.phone,
+            billingAddress: ok.data.billingAddress,
+            notes: ok.data.notes,
+            markupBp: null,
+            chaseAfterDays: null,
+            archivedAt: null,
+            createdAt: now(),
+            updatedAt: now(),
+            version: 1,
+          });
+      }
+      return { applied: !input.dryRun, added, skipped };
     }
     if (method === 'POST' && !id) {
       const input = parse(customerCreate, body);

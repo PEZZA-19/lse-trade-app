@@ -1,16 +1,16 @@
 import type { ContactDto, CustomerDetailDto, CustomerDto, Page, SiteDto } from '@lse/shared';
-import type {
-  contactInput,
-  customerCreate,
-  customerUpdate,
-  listQuery,
-  siteInput,
-} from '@lse/shared';
+import type { contactInput, customerUpdate, listQuery, siteInput } from '@lse/shared';
 import type { z } from 'zod';
 import type { Tx } from '../db/client';
-import { assertVersion, invalid, notFound } from '../lib/errors';
+import { AppError, assertVersion, invalid, notFound } from '../lib/errors';
 import { isoNN, type Auth } from '../lib/types';
-import { canSee } from '@lse/shared';
+import {
+  canSee,
+  customerCreate,
+  sameNameKey,
+  type customerImport,
+  type CustomerImportResultDto,
+} from '@lse/shared';
 import { accessOf } from './access';
 import { audit } from './audit';
 import { availableCredits } from './invoices';
@@ -300,4 +300,64 @@ export async function deleteContact(tx: Tx, auth: Auth, id: string): Promise<voi
   const r = await tx`DELETE FROM contacts WHERE id = ${id}`;
   if (r.count === 0) throw notFound('Contact');
   await audit(tx, auth, 'delete', 'contact', id);
+}
+
+/**
+ * S7: customers from a spreadsheet (owner only). A row whose name or email matches a customer
+ * already in the app (archived ones too), or an earlier row in the file, is left out and said
+ * why: nothing is merged or overwritten. With dryRun nothing changes.
+ */
+export async function importCustomers(
+  tx: Tx,
+  auth: Auth,
+  input: z.output<typeof customerImport>,
+): Promise<CustomerImportResultDto> {
+  if (auth.role !== 'owner')
+    throw new AppError(403, 'forbidden', 'Only the business owner can import customers');
+  const existing = await tx<{ name: string; email: string | null }[]>`
+    SELECT name, lower(email) AS email FROM customers`;
+  const names = new Map(existing.map((c) => [sameNameKey(c.name), c.name]));
+  const emails = new Map(
+    existing.filter((c) => c.email).map((c) => [c.email!, c.name] as [string, string]),
+  );
+  const added: CustomerImportResultDto['added'] = [];
+  const skipped: CustomerImportResultDto['skipped'] = [];
+  const fileNames = new Map<string, number>();
+  const fileEmails = new Map<string, number>();
+  for (const r of input.rows) {
+    const parsed = customerCreate.safeParse({ ...r, sites: [], contacts: [] });
+    if (!parsed.success) {
+      skipped.push({
+        row: r.row,
+        name: r.name,
+        reason: parsed.error.issues[0]?.message ?? 'Not valid',
+      });
+      continue;
+    }
+    const key = sameNameKey(r.name);
+    const email = parsed.data.email;
+    const reason = names.has(key)
+      ? 'Already in the app: ' + names.get(key)
+      : email && emails.has(email)
+        ? 'Same email as ' + emails.get(email) + ', already in the app'
+        : fileNames.has(key)
+          ? 'Same name as line ' + fileNames.get(key)
+          : email && fileEmails.has(email)
+            ? 'Same email as line ' + fileEmails.get(email)
+            : null;
+    if (reason) {
+      skipped.push({ row: r.row, name: r.name, reason });
+      continue;
+    }
+    fileNames.set(key, r.row);
+    if (email) fileEmails.set(email, r.row);
+    added.push({ row: r.row, name: parsed.data.name });
+    if (!input.dryRun) await createCustomer(tx, auth, parsed.data);
+  }
+  if (!input.dryRun && added.length)
+    await audit(tx, auth, 'import', 'customer', null, {
+      added: added.length,
+      skipped: skipped.length,
+    });
+  return { applied: !input.dryRun, added, skipped };
 }

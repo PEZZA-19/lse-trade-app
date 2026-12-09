@@ -190,3 +190,54 @@ describe('Stop double bookings (S1)', () => {
     );
   });
 });
+
+describe('import customers from a spreadsheet (S7)', () => {
+  it('previews without changing anything, then adds only the new ones', async () => {
+    const c = await client();
+    await c.req('POST', '/api/customers', { name: 'Demo Farm Ltd', email: 'farm@example.test' });
+    const rows = [
+      { row: 2, name: 'demo  farm LTD', email: null },
+      { row: 3, name: 'Other Name', email: 'FARM@example.test' },
+      { row: 4, name: 'Anne Le Page', email: 'anne@example.test', phone: '01481 000001' },
+      { row: 5, name: 'Anne le page', email: null },
+      { row: 6, name: 'Bob Tester', email: 'not-an-email' },
+      { row: 7, name: 'Cara Demo', billingAddress: '1 Demo Lane\nLittle Sark' },
+    ];
+    const preview = await c.req('POST', '/api/customers/import', { rows });
+    expect(preview.status).toBe(200);
+    expect(preview.body.applied).toBe(false);
+    expect(preview.body.added).toEqual([
+      { row: 4, name: 'Anne Le Page' },
+      { row: 7, name: 'Cara Demo' },
+    ]);
+    expect(
+      preview.body.skipped.map((s: { row: number; reason: string }) => [s.row, s.reason]),
+    ).toEqual([
+      [2, 'Already in the app: Demo Farm Ltd'],
+      [3, 'Same email as Demo Farm Ltd, already in the app'],
+      [5, 'Same name as line 4'],
+      [6, 'Enter a valid email'],
+    ]);
+    expect((await c.req('GET', '/api/customers')).body.total).toBe(1);
+
+    const done = await c.req('POST', '/api/customers/import', { rows, dryRun: false });
+    expect(done.body.applied).toBe(true);
+    const list = (await c.req('GET', '/api/customers')).body;
+    expect(list.total).toBe(3);
+    expect(list.items.map((x: { name: string }) => x.name).sort()).toEqual([
+      'Anne Le Page',
+      'Cara Demo',
+      'Demo Farm Ltd',
+    ]);
+    // Running the same file again adds nothing.
+    const again = await c.req('POST', '/api/customers/import', { rows, dryRun: false });
+    expect(again.body.added).toEqual([]);
+  });
+
+  it('is for the owner only', async () => {
+    const c = await client();
+    const staff = await clientFor(await addMember(c.tenantId, 'staff'), c);
+    const r = await staff.req('POST', '/api/customers/import', { rows: [{ row: 2, name: 'X' }] });
+    expect(r.status).toBe(403);
+  });
+});
