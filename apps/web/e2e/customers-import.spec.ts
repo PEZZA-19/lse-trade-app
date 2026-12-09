@@ -7,6 +7,12 @@ test('import customers from a spreadsheet: preview first, people already here ar
   await page.goto('/customers');
   await page.getByRole('button', { name: 'Import from a Spreadsheet…' }).click();
   const sheet = page.getByRole('dialog', { name: 'Import Customers' });
+  // A blank template with the usual headings.
+  const [tpl] = await Promise.all([
+    page.waitForEvent('download'),
+    sheet.getByRole('button', { name: 'Get a Blank Template' }).click(),
+  ]);
+  expect(tpl.suggestedFilename()).toBe('Customers template.csv');
   await sheet
     .getByRole('textbox', { name: 'CSV' })
     .fill(

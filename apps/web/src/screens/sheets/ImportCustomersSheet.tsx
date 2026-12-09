@@ -10,6 +10,7 @@ import { api } from '../../api/client';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, List, Section } from '../../components/ui';
+import { saveFile } from '../business/format';
 
 const SAMPLE = 'Name,Email,Phone,Address,Town,Postcode,Notes';
 
@@ -139,6 +140,13 @@ export function ImportCustomersSheet(props: { open: boolean; onClose: () => void
               }}
             />
           </label>
+          <Button
+            variant="plain"
+            block
+            onClick={() => void saveFile(SAMPLE + '\r\n', 'Customers template.csv')}
+          >
+            Get a Blank Template
+          </Button>
           {(fileError || run.isError) && (
             <p className="field-error" role="alert">
               {fileError ?? run.error?.message}
