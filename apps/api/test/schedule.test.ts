@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { addMember, adminSql, newTenant } from './helpers';
 import { client, clientFor, seedCustomer, type Client } from './api-helpers';
 
-const h = (hours: number) => new Date(Date.now() + hours * 3600_000).toISOString();
+// One fixed 'now': two times taken a millisecond apart made a duration check flaky.
+const NOW = Date.now();
+const h = (hours: number) => new Date(NOW + hours * 3600_000).toISOString();
 
 async function newJob(c: Client, title = 'Rewire') {
   const cust = await seedCustomer(c);

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { client, clientFor, seedCustomer, type Client } from './api-helpers';
 import { addMember, adminSql } from './helpers';
 
+const NOW = Date.now();
+
 describe('a customer’s own quote chase time (Q53)', () => {
   it('is empty (the usual 7 days) until set; set, cleared, checked; quotes carry it', async () => {
     const c = await client();
@@ -115,7 +117,8 @@ describe('drag to reorder a job checklist', () => {
 });
 
 describe('Stop double bookings (S1)', () => {
-  const h = (hours: number) => new Date(Date.now() + hours * 3600_000).toISOString();
+  // One fixed 'now' per file: two times taken a millisecond apart made durations flaky.
+  const h = (hours: number) => new Date(NOW + hours * 3600_000).toISOString();
   async function job(c: Client, title: string) {
     const cust = await seedCustomer(c);
     return (await c.req('POST', '/api/jobs', { customerId: cust.id, title })).body;
