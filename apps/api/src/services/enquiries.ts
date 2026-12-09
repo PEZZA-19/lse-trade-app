@@ -136,6 +136,7 @@ async function customerFor(tx: Tx, auth: Auth, e: Row): Promise<string> {
     billingAddress: e.address,
     notes: 'Added from an enquiry.',
     markupBp: null,
+    chaseAfterDays: null,
     sites: [],
     contacts: [],
   } as never);

@@ -35,7 +35,7 @@ test('drag a checklist item by its grip (mouse, or a finger on the phone)', asyn
   if (isMobile) {
     // Real touch events, as an iPhone sends them.
     const cdp = await page.context().newCDPSession(page);
-    const touch = (type: string, ty: number) =>
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ty: number) =>
       cdp.send('Input.dispatchTouchEvent', {
         type,
         touchPoints: type === 'touchEnd' ? [] : [{ x, y: ty }],

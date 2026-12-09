@@ -118,7 +118,7 @@ export async function createCustomer(
 ): Promise<CustomerDetailDto> {
   const [row] = await tx<{ id: string }[]>`
     INSERT INTO customers (tenant_id, name, email, phone, billing_address, notes, markup_bp, chase_after_days)
-    VALUES (${auth.tenantId}, ${input.name}, ${input.email}, ${input.phone}, ${input.billingAddress}, ${input.notes}, ${input.markupBp}, ${input.chaseAfterDays})
+    VALUES (${auth.tenantId}, ${input.name}, ${input.email}, ${input.phone}, ${input.billingAddress}, ${input.notes}, ${input.markupBp}, ${input.chaseAfterDays ?? null})
     RETURNING id`;
   const siteIds: string[] = [];
   for (const site of input.sites) {
