@@ -35,6 +35,7 @@ interface QuoteRow {
   status: QuoteStatus;
   customerId: string;
   customerName: string;
+  chaseAfterDays: number | null;
   siteId: string | null;
   currentRevision: number;
   acceptedRevision: number | null;
@@ -86,6 +87,7 @@ const toSummary = (r: QuoteRow): QuoteSummaryDto => ({
   currentRevision: r.currentRevision,
   totalPence: r.totalPence,
   sentAt: iso(r.sentAt),
+  chaseAfterDays: r.chaseAfterDays,
   convertedJobId: r.convertedJobId,
   convertedJobNumber: r.convertedJobNumber,
   createdAt: isoNN(r.createdAt),
@@ -94,7 +96,7 @@ const toSummary = (r: QuoteRow): QuoteSummaryDto => ({
 });
 
 const SUMMARY_SELECT = `
-  SELECT q.id, q.number, q.status, q.customer_id, c.name AS customer_name, q.site_id, q.current_revision,
+  SELECT q.id, q.number, q.status, q.customer_id, c.name AS customer_name, c.chase_after_days, q.site_id, q.current_revision,
          q.accepted_revision, q.converted_job_id, j.number AS converted_job_number,
          r.title, r.total_pence, r.sent_at, q.created_at, q.updated_at, q.version
     FROM quotes q

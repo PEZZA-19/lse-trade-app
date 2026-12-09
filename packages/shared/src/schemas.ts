@@ -18,6 +18,8 @@ const pence = z.number().int().min(-100_000_000_00).max(100_000_000_00);
 const qtyMilli = z.number().int().min(-1_000_000_000).max(1_000_000_000);
 /** Markup multiplier in basis points, 1.0x..10x. */
 const markupBp = z.number().int().min(10000).max(100000);
+/** A customer's own chase time for sent quotes, in days (Q53). */
+const chaseAfterDays = z.number().int().min(1, 'At least 1 day').max(90, 'At most 90 days');
 
 /* ----------------------------- customers ------------------------------ */
 
@@ -75,6 +77,8 @@ export const customerInput = z.object({
   billingAddress: optionalText(500),
   notes: optionalText(4000),
   markupBp: markupBp.nullish().transform((v) => v ?? null),
+  /** Null: the usual chase time (DEFAULT_CHASE_AFTER_DAYS). */
+  chaseAfterDays: chaseAfterDays.nullish().transform((v) => v ?? null),
 });
 export type CustomerInput = z.input<typeof customerInput>;
 export const customerCreate = customerInput.extend({

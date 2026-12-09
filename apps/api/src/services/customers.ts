@@ -25,6 +25,7 @@ interface CustomerRow {
   billingAddress: string | null;
   notes: string | null;
   markupBp: number | null;
+  chaseAfterDays: number | null;
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -39,6 +40,7 @@ const toCustomer = (r: CustomerRow): CustomerDto => ({
   billingAddress: r.billingAddress,
   notes: r.notes,
   markupBp: r.markupBp,
+  chaseAfterDays: r.chaseAfterDays,
   archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
   createdAt: isoNN(r.createdAt),
   updatedAt: isoNN(r.updatedAt),
@@ -61,7 +63,7 @@ export const toSite = (r: {
 
 const CONTACT_COLS = 'id, customer_id, site_id, name, role, email, phone, notes';
 const COLS =
-  'id, name, email, phone, billing_address, notes, markup_bp, archived_at, created_at, updated_at, version';
+  'id, name, email, phone, billing_address, notes, markup_bp, chase_after_days, archived_at, created_at, updated_at, version';
 
 export async function listCustomers(
   tx: Tx,
@@ -115,8 +117,8 @@ export async function createCustomer(
   input: z.output<typeof customerCreate>,
 ): Promise<CustomerDetailDto> {
   const [row] = await tx<{ id: string }[]>`
-    INSERT INTO customers (tenant_id, name, email, phone, billing_address, notes, markup_bp)
-    VALUES (${auth.tenantId}, ${input.name}, ${input.email}, ${input.phone}, ${input.billingAddress}, ${input.notes}, ${input.markupBp})
+    INSERT INTO customers (tenant_id, name, email, phone, billing_address, notes, markup_bp, chase_after_days)
+    VALUES (${auth.tenantId}, ${input.name}, ${input.email}, ${input.phone}, ${input.billingAddress}, ${input.notes}, ${input.markupBp}, ${input.chaseAfterDays})
     RETURNING id`;
   const siteIds: string[] = [];
   for (const site of input.sites) {
@@ -158,6 +160,7 @@ export async function updateCustomer(
   if (input.billingAddress !== undefined) patch.billing_address = input.billingAddress;
   if (input.notes !== undefined) patch.notes = input.notes;
   if (input.markupBp !== undefined) patch.markup_bp = input.markupBp;
+  if (input.chaseAfterDays !== undefined) patch.chase_after_days = input.chaseAfterDays;
   if (Object.keys(patch).length) {
     const r = await tx`UPDATE customers SET ${tx(patch)} WHERE id = ${id}`;
     if (r.count === 0) throw notFound('Customer');

@@ -292,6 +292,7 @@ function quoteSummary(q: Quote): QuoteSummaryDto {
     currentRevision: q.currentRevision,
     totalPence: revTotals(r).totalPence,
     sentAt: r.sentAt,
+    chaseAfterDays: db!.customers.find((c) => c.id === q.customerId)?.chaseAfterDays ?? null,
     convertedJobId: q.convertedJobId,
     convertedJobNumber: job?.number ?? null,
     createdAt: q.createdAt,
@@ -513,6 +514,8 @@ const jobDetail = (j: Job): JobDetailDto => ({
 });
 const customerDetail = (c: CustomerDto): CustomerDetailDto => ({
   ...c,
+  // Customers saved on the phone before session 11 have no chase time yet.
+  chaseAfterDays: c.chaseAfterDays ?? null,
   sites: db!.sites.filter((s) => s.customerId === c.id),
   contacts: db!.contacts.filter((p) => p.customerId === c.id),
   quotes: db!.quotes
@@ -949,6 +952,7 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
         billingAddress: input.billingAddress,
         notes: input.notes,
         markupBp: input.markupBp,
+        chaseAfterDays: input.chaseAfterDays,
         archivedAt: null,
         createdAt: now(),
         updatedAt: now(),

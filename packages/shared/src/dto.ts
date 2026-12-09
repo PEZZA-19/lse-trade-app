@@ -32,6 +32,8 @@ export interface CustomerDto {
   billingAddress: string | null;
   notes: string | null;
   markupBp: number | null;
+  /** Days before a sent quote shows under "Quotes to chase"; null = the usual 7 (Q53). */
+  chaseAfterDays: number | null;
   /** Set when archived: hidden from lists and pickers, everything else kept. */
   archivedAt: string | null;
   createdAt: string;
@@ -111,6 +113,8 @@ export interface QuoteSummaryDto {
   totalPence: number;
   /** When the current revision went to the customer (null while it hasn't). */
   sentAt: string | null;
+  /** The customer's own chase time in days; null = the usual (DEFAULT_CHASE_AFTER_DAYS). */
+  chaseAfterDays: number | null;
   convertedJobId: string | null;
   convertedJobNumber: string | null;
   createdAt: string;
@@ -203,3 +207,8 @@ export interface Page<T> {
   items: T[];
   total: number;
 }
+
+/** Sent quotes show under "Quotes to chase" after this many days, unless the customer has their own. */
+export const DEFAULT_CHASE_AFTER_DAYS = 7;
+/** The chase times offered on a customer (days). */
+export const CHASE_DAY_CHOICES = [3, 5, 10, 14, 21, 30, 60] as const;

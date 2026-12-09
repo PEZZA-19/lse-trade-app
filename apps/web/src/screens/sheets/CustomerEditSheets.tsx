@@ -1,6 +1,9 @@
 import {
+  canSee,
+  CHASE_DAY_CHOICES,
   CONTACT_ROLE_LABELS,
   CONTACT_ROLES,
+  DEFAULT_CHASE_AFTER_DAYS,
   type ContactDto,
   type ContactRole,
   type CustomerDetailDto,
@@ -9,7 +12,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError } from '../../api/client';
-import { keys, usePricesVisible } from '../../api/hooks';
+import { keys, useAccess, usePricesVisible } from '../../api/hooks';
 import { NeedsAttentionError, saveCustomer, type SaveResult } from '../../offline';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
@@ -52,7 +55,12 @@ const errorFooter = (m: { isError: boolean; error: unknown }) => {
 export function EditCustomerSheet(props: { customer: CustomerDetailDto; onClose: () => void }) {
   const c = props.customer;
   const prices = usePricesVisible();
+  const quotesOk = canSee(useAccess(), 'quotes');
   const toast = useToast();
+  const [chase, setChase] = useState(c.chaseAfterDays ?? null);
+  const chaseChoices = [...new Set([...CHASE_DAY_CHOICES, ...(chase ? [chase] : [])])].sort(
+    (a, b) => a - b,
+  );
   const [f, setF] = useState({
     name: c.name,
     phone: c.phone ?? '',
@@ -92,6 +100,7 @@ export function EditCustomerSheet(props: { customer: CustomerDetailDto; onClose:
     text,
   );
   if (prices && markupBp !== 'bad' && markupBp !== c.markupBp) patch.markupBp = markupBp;
+  if (quotesOk && chase !== (c.chaseAfterDays ?? null)) patch.chaseAfterDays = chase;
   const fields = m.error instanceof ApiError ? m.error.fields : {};
   const valid = !!f.name.trim() && markupBp !== 'bad';
   const save = () => {
@@ -179,6 +188,27 @@ export function EditCustomerSheet(props: { customer: CustomerDetailDto; onClose:
           )}
         </List>
       </Section>
+      {quotesOk && (
+        <Section
+          header="Quotes"
+          footer="When a quote you’ve sent them shows under Quotes to chase on Today, if they haven’t answered."
+        >
+          <List className="form-list">
+            <SelectField
+              label="Chase after"
+              value={chase == null ? '' : String(chase)}
+              onChange={(e) => setChase(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">Usual ({DEFAULT_CHASE_AFTER_DAYS} days)</option>
+              {chaseChoices.map((d) => (
+                <option key={d} value={d}>
+                  {d} days
+                </option>
+              ))}
+            </SelectField>
+          </List>
+        </Section>
+      )}
       <Section header="Notes" footer="Only your team sees these, never the customer.">
         <List className="form-list">
           <TextAreaField label="Notes" value={f.notes} onChange={set('notes')} rows={3} />

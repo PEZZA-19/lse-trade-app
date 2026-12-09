@@ -223,6 +223,7 @@ function quote(): QuoteDetailDto {
     currentRevision: 2,
     totalPence: 0,
     sentAt: null,
+    chaseAfterDays: null,
     convertedJobId: null,
     convertedJobNumber: null,
     createdAt: '',

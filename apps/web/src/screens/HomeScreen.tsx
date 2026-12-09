@@ -233,7 +233,7 @@ export function HomeScreen() {
             <Section
               header="Quotes to chase"
               aside={toChase.length > 3 ? <Link to="/quotes">All quotes</Link> : undefined}
-              footer="Sent a week or more ago with no answer yet. A quick call often settles it."
+              footer="Sent a week or more ago (or after the customer’s own chase time) with no answer yet. A quick call often settles it."
             >
               <List label="Quotes to chase">
                 {toChase.slice(0, 3).map((x) => (

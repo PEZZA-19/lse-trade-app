@@ -165,6 +165,11 @@ export function CustomerScreen() {
               <KeyValueRow label="Markup" value={`${formatMarkup(c.markupBp)}×`} />
             </li>
           )}
+          {c.chaseAfterDays && (
+            <li>
+              <KeyValueRow label="Chase quotes" value={`After ${c.chaseAfterDays} days`} />
+            </li>
+          )}
           {c.notes && (
             <li>
               <StaticRow>
