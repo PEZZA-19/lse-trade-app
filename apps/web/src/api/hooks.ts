@@ -36,6 +36,7 @@ import {
   sendOrQueue,
   timerAction,
 } from '../offline';
+import { clearAllDrafts } from '../lib/draft';
 import { persister } from '../offline/persist';
 import { api, ApiError, newIdempotencyKey, setCsrfToken } from './client';
 
@@ -126,6 +127,7 @@ export const useSignOut = () => {
       // Nothing from this business stays on the device after signing out.
       await getOutbox().clear();
       await persister.removeClient();
+      clearAllDrafts();
     },
     onSuccess: () => {
       setCsrfToken(null);

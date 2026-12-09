@@ -17,6 +17,8 @@ import { IconGrip } from '../../components/icons';
 import { useDragReorder } from '../../components/useDragReorder';
 import { Button, ButtonRow, List, Pill, Section, TextAreaField } from '../../components/ui';
 import { usePendingAdds, useSync } from '../../offline';
+import { DraftHint } from '../../components/DraftHint';
+import { useDraft } from '../../lib/draft';
 import { formatDateTime } from '../syncFormat';
 import { PendingRow } from './PendingRow';
 
@@ -196,7 +198,8 @@ export function TasksSection({ job }: { job: Job }) {
 }
 
 function AddTasksSheet({ job, onClose }: { job: Job; onClose: () => void }) {
-  const [text, setText] = useState('');
+  // Kept on the phone until it's added (a long pasted list is not lost if the app closes).
+  const { text, setText, clear, keptAt, done } = useDraft('tasks:' + job.id);
   const add = useAddTasks();
   const toast = useToast();
   const templates = useChecklistTemplates().data ?? [];
@@ -207,6 +210,7 @@ function AddTasksSheet({ job, onClose }: { job: Job; onClose: () => void }) {
       { job, text },
       {
         onSuccess: (r) => (
+          done(),
           toast.show(
             r.queued
               ? `No signal: the checklist on job ${job.number} is saved on this phone and will sync.`
@@ -269,6 +273,7 @@ function AddTasksSheet({ job, onClose }: { job: Job; onClose: () => void }) {
             />
           </List>
         </Section>
+        <DraftHint at={keptAt} onClear={clear} />
         {add.error && (
           <p className="field-error" role="alert">
             {add.error.message}

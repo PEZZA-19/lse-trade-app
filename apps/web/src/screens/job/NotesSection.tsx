@@ -6,6 +6,8 @@ import { useAddNote, useDeleteNote, useNotes, useUpdateNote } from '../../api/jo
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, ButtonRow, List, Section, StaticRow, TextAreaField } from '../../components/ui';
+import { DraftHint } from '../../components/DraftHint';
+import { useDraft } from '../../lib/draft';
 import { formatDateTime } from '../syncFormat';
 import { PendingRow } from './PendingRow';
 
@@ -93,7 +95,8 @@ function AddNoteSheet({
   job: { id: string; number: string };
   onClose: () => void;
 }) {
-  const [body, setBody] = useState('');
+  // Kept on the phone until it's added, so closing the app or the sheet loses nothing.
+  const { text: body, setText: setBody, clear, keptAt, done } = useDraft('note:' + job.id);
   const add = useAddNote();
   const toast = useToast();
   const save = () => {
@@ -102,6 +105,7 @@ function AddNoteSheet({
       { job, body },
       {
         onSuccess: (r) => (
+          done(),
           toast.show(
             r.queued
               ? `No signal: the note on job ${job.number} is saved on this phone and will sync.`
@@ -141,6 +145,7 @@ function AddNoteSheet({
             />
           </List>
         </Section>
+        <DraftHint at={keptAt} onClear={clear} />
         {add.error && (
           <p className="field-error" role="alert">
             {add.error.message}
