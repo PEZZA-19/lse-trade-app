@@ -4,6 +4,7 @@ import { useImportPrices } from '../../api/billing';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, List, Section } from '../../components/ui';
+import { saveFile } from '../business/format';
 import { Change } from './Change';
 
 const SAMPLE = 'Code,Description,Unit,Supplier,Cost,Markup,Sell';
@@ -98,6 +99,13 @@ export function ImportSheet(props: { open: boolean; onClose: () => void }) {
               }}
             />
           </label>
+          <Button
+            variant="plain"
+            block
+            onClick={() => void saveFile(SAMPLE + '\r\n', 'Price list template.csv')}
+          >
+            Get a Blank Template
+          </Button>
           {run.isError && (
             <p className="field-error" role="alert">
               {run.error.message}
