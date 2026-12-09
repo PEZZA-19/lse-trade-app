@@ -102,9 +102,7 @@ test('save a checklist, then add it to a job in one tap', async ({ page }) => {
     // out and its page is being closed, a cleanup through page.request fails too and its error
     // replaces the real one in the report (seen 9 Dec 2026, when the computer stalled for 77 s).
     try {
-      const cookie = (await page.context().cookies())
-        .map((c) => c.name + '=' + c.value)
-        .join('; ');
+      const cookie = (await page.context().cookies()).map((c) => c.name + '=' + c.value).join('; ');
       const res = await fetch('http://127.0.0.1:8787/api/checklist-templates', {
         method: 'PUT',
         headers: { ...headers, cookie, 'content-type': 'application/json' },
