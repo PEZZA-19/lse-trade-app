@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { canSee, formatPence } from '@lse/shared';
-import { useInvoices } from '../api/billing';
+import { canSee, formatPence, isLowStock } from '@lse/shared';
+import { useInvoices, usePriceList } from '../api/billing';
 import {
   useAccess,
   useAppointments,
@@ -10,6 +10,7 @@ import {
   usePricesVisible,
   useQuotes,
   useRunningTimer,
+  useSession,
 } from '../api/hooks';
 import { quotesToChase } from '../lib/chase';
 import { useEnquiryCounts, useProposalCounts } from '../api/inbox';
@@ -69,6 +70,9 @@ export function HomeScreen() {
   const waiting = useProposalCounts().data;
   const todo = useEnquiryCounts().data?.todo ?? 0;
   const pending = waiting?.pending ?? 0;
+  // Items at or below their reorder level (S2): the owner, who keeps the counts.
+  const isOwner = useSession().data?.role === 'owner';
+  const lowStock = (usePriceList('', false, isOwner).data ?? []).filter(isLowStock).length;
 
   return (
     <Page
@@ -126,6 +130,12 @@ export function HomeScreen() {
                 <span>
                   Overdue on {overdue.length} {overdue.length === 1 ? 'invoice' : 'invoices'}
                 </span>
+              </Link>
+            )}
+            {isOwner && lowStock > 0 && (
+              <Link to="/price-list?show=low" className="home-inbox__wide" data-attention="true">
+                <strong>{lowStock}</strong>
+                <span>{lowStock === 1 ? 'Item to reorder' : 'Items to reorder'}</span>
               </Link>
             )}
           </nav>

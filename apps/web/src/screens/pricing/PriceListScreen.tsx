@@ -1,5 +1,6 @@
 import { formatPence, formatQty, isLowStock } from '@lse/shared';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { usePriceList } from '../../api/billing';
 import { useSession } from '../../api/hooks';
 import { IconPlus, IconWrench } from '../../components/icons';
@@ -25,7 +26,10 @@ import { PriceItemSheet } from './PriceItemSheet';
 export function PriceListScreen() {
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim());
-  const [show, setShow] = useState<'active' | 'all' | 'low'>('active');
+  const [params] = useSearchParams();
+  const [show, setShow] = useState<'active' | 'all' | 'low'>(
+    params.get('show') === 'low' ? 'low' : 'active',
+  );
   const list = usePriceList(q, show === 'all');
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);

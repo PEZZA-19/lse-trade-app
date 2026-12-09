@@ -26,9 +26,16 @@ test('stock levels: track a count, see it under Low Stock, stop tracking', async
   await expect(stock).toContainText('2 each');
   await expect(stock).toContainText('5 each');
 
-  // The Price List shows it under Low Stock.
-  await page.goto('/price-list');
-  await page.getByRole('button', { name: /^Low Stock/ }).click();
+  // Today says something needs reordering; it opens the Price List's Low Stock.
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Inbox' })
+    .getByRole('link', { name: /to reorder/ })
+    .click();
+  await expect(page.getByRole('button', { name: /^Low Stock/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   const list = page.getByRole('list', { name: 'Price list' });
   await expect(list).toContainText('20mm SWA gland kit');
   await expect(list).toContainText('2 in stock, reorder');

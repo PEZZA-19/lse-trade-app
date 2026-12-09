@@ -35,9 +35,10 @@ export const billingKeys = {
 
 /* ------------------------------ price list ------------------------------ */
 
-export const usePriceList = (q = '', inactive = false) =>
+export const usePriceList = (q = '', inactive = false, enabled = true) =>
   useQuery({
     queryKey: billingKeys.items(q, inactive),
+    enabled,
     queryFn: ({ signal }) =>
       api<PriceItemDto[]>(
         'GET',
