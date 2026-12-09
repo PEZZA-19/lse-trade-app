@@ -28,10 +28,13 @@ import { filterByPerson } from './layout';
 import { clashNote } from '../../lib/clashes';
 import { overlayPending, type ShownAppointment } from './pending';
 import { TimeGrid } from './TimeGrid';
+import { ApiError } from '../../api/client';
 
 type View = 'day' | 'week' | 'month';
 
 /** Apple Calendar-style scheduler: day, week and month. */
+const isDoubleBooking = (e: unknown) => e instanceof ApiError && e.code === 'double_booking';
+
 export function ScheduleScreen() {
   const [params, setParams] = useSearchParams();
   const view = (
@@ -99,7 +102,10 @@ export function ScheduleScreen() {
         onError: (err) =>
           toast.show(`Not moved. ${err.message}`, {
             tone: 'error',
-            action: { label: 'Retry', onAction: () => onMove(a, s, e) },
+            // A double booking (Settings › Schedule) won't go through on a retry.
+            action: isDoubleBooking(err)
+              ? undefined
+              : { label: 'Retry', onAction: () => onMove(a, s, e) },
           }),
       },
     );
@@ -123,7 +129,10 @@ export function ScheduleScreen() {
         onError: (err) =>
           toast.show(`Not changed. ${err.message}`, {
             tone: 'error',
-            action: { label: 'Retry', onAction: () => onResize(a, e) },
+            // A double booking (Settings › Schedule) won't go through on a retry.
+            action: isDoubleBooking(err)
+              ? undefined
+              : { label: 'Retry', onAction: () => onResize(a, e) },
           }),
       },
     );
