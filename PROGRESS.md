@@ -1456,7 +1456,6 @@ Defaults chosen this session (reversible; Joe to confirm):
   supplier bill allocated to Stock add to the count, and using an item on a job take it off? And
   should the team be able to update counts from the van?
 
-
 ## Where session 11 stopped (Wed 9 Dec 2026, ~14:15 Guernsey, usage ~90%)
 
 All work committed, not pushed (Joe approves each upload). Built this session: Download All Data,
