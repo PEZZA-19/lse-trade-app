@@ -32,6 +32,11 @@ test('stock levels: track a count, see it under Low Stock, stop tracking', async
   const list = page.getByRole('list', { name: 'Price list' });
   await expect(list).toContainText('20mm SWA gland kit');
   await expect(list).toContainText('2 in stock, reorder');
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Reorder List Spreadsheet' }).click(),
+  ]);
+  expect(dl.suggestedFilename()).toBe('Reorder list.csv');
 
   // Topped up above the level: no longer low. Then stop tracking (leaves the seed as it was).
   await list.getByRole('link', { name: /20mm SWA gland kit/ }).click();

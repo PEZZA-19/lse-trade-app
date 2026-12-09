@@ -15,7 +15,9 @@ import {
   Section,
   Segmented,
 } from '../../components/ui';
+import { reorderCsv } from '../../lib/reorderCsv';
 import { useDebounced } from '../../lib/useDebounced';
+import { saveFile } from '../business/format';
 import { ImportSheet } from './ImportSheet';
 import { PriceItemSheet } from './PriceItemSheet';
 
@@ -133,6 +135,17 @@ export function PriceListScreen() {
               </li>
             ))}
           </List>
+        </Section>
+      )}
+      {show === 'low' && items.length > 0 && (
+        <Section footer="Grouped by supplier, with a blank To order column to fill in.">
+          <Button
+            variant="secondary"
+            block
+            onClick={() => void saveFile(reorderCsv(items), 'Reorder list.csv')}
+          >
+            Reorder List Spreadsheet
+          </Button>
         </Section>
       )}
       <PriceItemSheet open={adding} onClose={() => setAdding(false)} />
