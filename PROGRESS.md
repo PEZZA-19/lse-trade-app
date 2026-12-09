@@ -1357,3 +1357,45 @@ briefly showed in a contact's name; a timing flake to watch, the screen wasn't c
 session), PWA offline 3; typecheck and lint clean.
 Next ideas: per-customer quote chase interval (Q53); drag to reorder (Move Up / Move Down for
 now).
+
+## Session 11, Wed 9 Dec 2026 (morning routine 9:17, cut off ~10:19; restarted 10:35)
+
+Refunds not started (still not approved). Google Calendar live setup not touched.
+
+Done:
+
+- **Two flakes fixed at the root** (bed2950): a sheet moved focus back to its first field on
+  every keystroke (the "phone number in a contact's name" flake, and a real bug when typing key
+  by key); API test sweeps (calendar sync, held emails) raced other test files. Both fixed.
+- **a11y** (31d4d1c): readable orange on the Settings/Book readiness note; links inside
+  send-blocked notes underlined. Later (428104d): count badges use a higher-contrast red
+  (#d70015, white text 5.6:1) after the dark-mode sweep flagged the tab bar badge.
+- **Statements for everyone** (68c069d): Invoices (Unpaid/Overdue) › Statements for Everyone:
+  each customer who owes, with what they owe and how much is overdue; tap for their statement;
+  "All Statements in One PDF" (each on its own page). Accounts access only.
+- **Q53 done: a customer's own quote chase time** (542f58b, migration 0037): Edit Customer ›
+  Quotes › Chase after: Usual (7 days) or 3/5/10/14/21/30/60 days; Today's "Quotes to chase"
+  follows it.
+- **Checklist drag to reorder** (573d119): a grip on each item (finger, mouse, or arrow keys);
+  saved at once; with no signal, or if the list changed elsewhere, the old order comes back
+  ("Order not changed …"). Move Up / Move Down stay in Edit.
+- **Fix** (c7a4a12): customers added from an enquiry failed to save after the chase change.
+- **Faster start** (90cc3ca): the quote, invoice and My Time screens load on first use. Main
+  bundle 212 → 185 KB gzipped; all still precached for offline. @lse/shared marked
+  sideEffects: false.
+- **Saved Checklists**: deleting one now asks first, with Back (e0dd8e8); **Duplicate…** starts a
+  new saved checklist from an existing one, named "… copy" (c018677); the owner can **drag the
+  saved lists into order** (0f55e84).
+- **The 10:19 e2e failure** (checklists.spec "save a checklist, then add it to a job"): not the
+  app. The trace shows the computer stalled for 77 s mid-click, so the 30 s timeout fired, and
+  the cleanup PUT through the closing page then failed and hid the real error. The cleanup now
+  goes straight to the API with a 5 s limit (61a1027). Passed every run since.
+- Test data note: the dev database had built up hundreds of test jobs over the weeks, which made
+  the Reports e2e miss the seeded "Barn rewire" job (only the newest are listed) and left the
+  labour rate at 47.50 after an interrupted run. Rebuilt lse_dev from a fresh seed (11:30).
+  Next time a run fails on seeded names or the £45 rate, reseed first.
+
+Defaults chosen this session (reversible; Joe to confirm):
+
+- Q62 (new): saved checklists: Duplicate names the copy "… copy"; only the owner reorders them.
+- Q53 answered by building it: per-customer chase time, default still 7 days.
