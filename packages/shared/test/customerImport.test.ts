@@ -74,4 +74,19 @@ describe('pasted straight from a spreadsheet', () => {
       notes: 'a; b',
     });
   });
+
+  it('reads the customers.csv from Download All Data (billing_address, billingAddress)', () => {
+    for (const col of ['billing_address', 'billingAddress']) {
+      const r = customerRowsFromCsv(
+        'id,name,email,phone,' +
+          col +
+          ',notes\r\nabc,Ann Example,ann@example.com,01481 000000,"1 Example Lane, Sark",Gate code\r\n',
+      );
+      expect(r.errors).toEqual([]);
+      expect(r.rows[0]).toMatchObject({
+        name: 'Ann Example',
+        billingAddress: '1 Example Lane, Sark',
+      });
+    }
+  });
 });

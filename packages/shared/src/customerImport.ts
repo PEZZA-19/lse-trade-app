@@ -68,7 +68,16 @@ export function customerRowsFromCsv(text: string): {
 } {
   const table = parseCsv(text);
   if (!table.length) return { rows: [], errors: [{ row: 1, message: 'The file is empty' }] };
-  const header = table[0]!.map((h) => h.trim().toLowerCase().replace(/\s+/g, ' '));
+  // billing_address and billingAddress (as in Download All Data's customers.csv) read as
+  // "billing address", so that file imports straight back.
+  const header = table[0]!.map((h) =>
+    h
+      .trim()
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/_+/g, ' ')
+      .toLowerCase()
+      .replace(/\s+/g, ' '),
+  );
   const col = {} as Record<Col, number>;
   for (const key of Object.keys(HEADERS) as Col[])
     col[key] = header.findIndex((h) => HEADERS[key].includes(h));

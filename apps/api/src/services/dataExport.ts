@@ -76,6 +76,7 @@ const README = (business: string, day: string, counts: [string, number][]) =>
     'Money columns ending in _pence (or Pence) are in pence: 12345 means £123.45.',
     'Dates and times are in UTC (ISO 8601). Ids link the files together, e.g. jobs.customerId',
     'is an id in customers.csv.',
+    'customers.csv can be brought back in with Customers > Import from a Spreadsheet.',
     'Photos and PDF files are not inside this file; their details are in job_photos.csv.',
     'Sign-in sessions, calendar tokens and other secrets are never exported.',
     '',
