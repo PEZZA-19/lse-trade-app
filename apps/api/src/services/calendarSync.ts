@@ -575,15 +575,20 @@ export async function finishGoogleConnect(
 /**
  * Workers cron: syncs everyone whose calendar is due (not synced for `every`), each in their own
  * business's transaction as that person. One failing doesn't stop the others.
+ * `onlyTenantIds` limits the sweep to those businesses (tests share one database, and a sweep over
+ * everyone would sync calendars another test is using at that moment).
  */
 export async function syncDue(
   sql: Sql,
   adapters: CalendarAdapters,
   appOrigin: string | null,
   every = '15 minutes',
+  onlyTenantIds: readonly string[] | null = null,
 ): Promise<{ synced: number; failed: number }> {
-  const due = await sql<{ tenantId: string; userId: string; role: Auth['role'] }[]>`
-    SELECT tenant_id, user_id, role FROM calendar_sync_due(${every}::interval)`;
+  const due = (
+    await sql<{ tenantId: string; userId: string; role: Auth['role'] }[]>`
+      SELECT tenant_id, user_id, role FROM calendar_sync_due(${every}::interval)`
+  ).filter((d) => !onlyTenantIds || onlyTenantIds.includes(d.tenantId));
   let synced = 0;
   let failed = 0;
   for (const d of due) {

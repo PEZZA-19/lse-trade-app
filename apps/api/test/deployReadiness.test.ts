@@ -112,9 +112,10 @@ describe('deploy readiness: cron releases held emails', () => {
     await expireHold(pb);
 
     const sender = new RecordingSender();
-    const r = await releaseHeldEmails(appSql, sender);
+    // Limited to these two businesses so other test files' held emails aren't touched mid-test.
+    const r = await releaseHeldEmails(appSql, sender, [a.tenantId, b.tenantId]);
     expect(r.failed).toEqual([]);
-    expect(r.released).toBeGreaterThanOrEqual(2);
+    expect(r.released).toBe(2);
     expect(await statusOf(pa)).toBe('sent');
     expect(await statusOf(pb)).toBe('sent');
     expect(await statusOf(pk)).toBe('held');
@@ -128,7 +129,7 @@ describe('deploy readiness: cron releases held emails', () => {
     >`SELECT event, by_user FROM proposal_events WHERE proposal_id = ${pa} ORDER BY created_at DESC LIMIT 1`;
     expect(ev).toEqual({ event: 'sent', byUser: null });
     // Running again sends nothing twice.
-    const again = await releaseHeldEmails(appSql, sender);
+    const again = await releaseHeldEmails(appSql, sender, [a.tenantId, b.tenantId]);
     expect(sender.sent.filter((m) => m.to === 'robin@example.test')).toHaveLength(1);
     expect(again.failed).toEqual([]);
   });
@@ -136,7 +137,7 @@ describe('deploy readiness: cron releases held emails', () => {
   it('with no email provider (production today) they end "not sent", never silently dropped', async () => {
     const c = await client();
     const p = await heldReply(c, 'lee@example.test');
-    await releaseHeldEmails(appSql, null);
+    await releaseHeldEmails(appSql, null, [c.tenantId]);
     expect(await statusOf(p)).toBe('send_blocked');
   });
 

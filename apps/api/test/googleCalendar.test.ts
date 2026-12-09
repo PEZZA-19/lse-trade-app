@@ -305,18 +305,38 @@ describe('Google Calendar: sign-in and sync (faked Google)', () => {
     expect(s.fake.live(second)).toHaveLength(1);
   });
 
+  it('a sweep limited to one business leaves other businesses’ calendars alone', async () => {
+    const a = await setup();
+    const b = await setup();
+    await connect(a);
+    await connect(b);
+    await book(b, 24);
+    expect(
+      await syncDue(appSql, { google: a.google }, DEFAULT_ORIGIN, '0 seconds', [a.t.tenantId]),
+    ).toEqual({ synced: 1, failed: 0 });
+    const [other] = await adminSql<{ at: Date | null }[]>`
+      SELECT last_synced_at AS at FROM calendar_connections WHERE user_id = ${b.t.userId}`;
+    expect(other!.at).toBeNull();
+    expect(b.fake.live([...b.fake.calendars.keys()][0]!)).toHaveLength(0);
+  });
+
   it('the schedule syncs connected calendars that are due, on its own', async () => {
     const s = await setup();
     await connect(s);
     await book(s, 24);
-    const r = await syncDue(appSql, { google: s.google }, DEFAULT_ORIGIN, '0 seconds');
-    expect(r.failed).toBe(0);
-    expect(r.synced).toBeGreaterThanOrEqual(1);
+    // Only this test's business: a sweep over the whole shared test database would also sync
+    // calendars that other test files are using at the same moment (the old timing flake).
+    const r = await syncDue(appSql, { google: s.google }, DEFAULT_ORIGIN, '0 seconds', [
+      s.t.tenantId,
+    ]);
+    expect(r).toEqual({ synced: 1, failed: 0 });
     expect(s.fake.live([...s.fake.calendars.keys()][0]!)).toHaveLength(1);
     // Just synced: not due again within the interval.
     const [before] = await adminSql<{ at: Date }[]>`
       SELECT last_synced_at AS at FROM calendar_connections WHERE user_id = ${s.t.userId}`;
-    await syncDue(appSql, { google: s.google }, DEFAULT_ORIGIN, '15 minutes');
+    expect(
+      await syncDue(appSql, { google: s.google }, DEFAULT_ORIGIN, '15 minutes', [s.t.tenantId]),
+    ).toEqual({ synced: 0, failed: 0 });
     const [after] = await adminSql<{ at: Date }[]>`
       SELECT last_synced_at AS at FROM calendar_connections WHERE user_id = ${s.t.userId}`;
     expect(after!.at.getTime()).toBe(before!.at.getTime());

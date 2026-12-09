@@ -21,12 +21,19 @@ export function Sheet(props: {
   const { open, onClose } = props;
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  // Callers often pass a new onClose on every render. Keep the latest in a ref so the effect
+  // below runs once per opening: if it re-ran on each keystroke it would move focus out and
+  // back to the first field, and the rest of what was typed landed there (session 11 fix).
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
       if (e.key === 'Tab' && panel.current) {
         const focusables = panel.current.querySelectorAll<HTMLElement>(
           'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])',
@@ -45,18 +52,19 @@ export function Sheet(props: {
     document.addEventListener('keydown', onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
       const target = panel.current?.querySelector<HTMLElement>(
         '[data-autofocus], .sheet__body input, .sheet__body textarea',
       );
       (target ?? panel.current)?.focus();
     });
     return () => {
+      cancelAnimationFrame(frame);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return createPortal(

@@ -11,8 +11,12 @@ import { releaseDue } from './services/proposals';
 export async function releaseHeldEmails(
   sql: Sql,
   sender: MessageSender | null,
+  /** Only these businesses (tests share one database; a sweep over everyone would race them). */
+  onlyTenantIds: readonly string[] | null = null,
 ): Promise<{ released: number; failed: string[] }> {
-  const tenants = await sql<{ tenantId: string }[]>`SELECT tenant_id FROM held_due_tenants()`;
+  const tenants = (
+    await sql<{ tenantId: string }[]>`SELECT tenant_id FROM held_due_tenants()`
+  ).filter((t) => !onlyTenantIds || onlyTenantIds.includes(t.tenantId));
   let released = 0;
   const failed: string[] = [];
   for (const { tenantId } of tenants) {
