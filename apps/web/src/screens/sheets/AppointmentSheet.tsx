@@ -9,7 +9,7 @@ import {
   useMembers,
   useMoveAppointment,
   useSession,
-  useSettings,
+  useScheduleRules,
 } from '../../api/hooks';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
@@ -88,7 +88,7 @@ function Inner({ state, onClose }: { state: AppointmentSheetState; onClose: () =
         })
       : [];
   // S1: the owner can stop double bookings altogether (the server checks too).
-  const stopDouble = !!useSettings().data?.stopDoubleBooking;
+  const stopDouble = !!useScheduleRules().data?.stopDoubleBooking;
   const blocked = stopDouble && clashes.length > 0;
   const whoName = members.data?.find((m) => m.userId === userId)?.name ?? 'They';
   const error = create.error ?? move.error ?? remove.error;

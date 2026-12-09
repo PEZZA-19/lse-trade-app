@@ -95,6 +95,13 @@ export async function getAppointment(tx: Tx, id: string) {
   return toItem(r);
 }
 
+/** Booking rules for everyone who books (the full Settings need Settings access). */
+export async function scheduleRules(tx: Tx): Promise<{ stopDoubleBooking: boolean }> {
+  const [t] = await tx<{ stopDoubleBooking: boolean }[]>`
+    SELECT stop_double_booking FROM tenants WHERE id = app_current_tenant()`;
+  return { stopDoubleBooking: !!t?.stopDoubleBooking };
+}
+
 /**
  * S1: when the owner has turned on "Stop double bookings", refuse a booking that overlaps the
  * same person's other booking (touching end to start is fine). Unassigned bookings never clash.

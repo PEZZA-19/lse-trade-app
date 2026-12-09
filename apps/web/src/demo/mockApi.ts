@@ -1445,6 +1445,8 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
   }
 
   if (a === 'members' && method === 'GET') return MEMBERS;
+  if (a === 'schedule-rules' && method === 'GET')
+    return { stopDoubleBooking: S().stopDoubleBooking };
   if (a === 'timer' && method === 'GET') {
     const t = db!.timers.find((x) => !x.stoppedAt);
     if (!t) return null;

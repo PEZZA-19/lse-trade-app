@@ -165,6 +165,7 @@ export const useUpdateSettings = () => {
     mutationFn: (input: SettingsUpdate) => api<SettingsDto>('PATCH', '/settings', input),
     onSuccess: (s) => {
       qc.setQueryData(keys.settings, s);
+      void qc.invalidateQueries({ queryKey: ['schedule-rules'] });
       void qc.invalidateQueries({ queryKey: keys.readiness });
       void qc.invalidateQueries({ queryKey: keys.me });
     },
@@ -491,6 +492,14 @@ export function useSetJobStage() {
 }
 
 /* ------------------------- people, schedule, timer ------------------------- */
+
+/** S1 booking rules, readable by everyone who books (Settings › Schedule sets them). */
+export const useScheduleRules = () =>
+  useQuery({
+    queryKey: ['schedule-rules'],
+    queryFn: () => api<{ stopDoubleBooking: boolean }>('GET', '/schedule-rules'),
+    staleTime: 60_000,
+  });
 
 export const useMembers = () =>
   useQuery({

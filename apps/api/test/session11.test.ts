@@ -241,3 +241,15 @@ describe('import customers from a spreadsheet (S7)', () => {
     expect(r.status).toBe(403);
   });
 });
+
+describe('booking rules for everyone who books', () => {
+  it('staff can read whether double bookings are stopped', async () => {
+    const c = await client();
+    const staff = await clientFor(await addMember(c.tenantId, 'staff'), c);
+    expect((await staff.req('GET', '/api/schedule-rules')).body).toEqual({
+      stopDoubleBooking: false,
+    });
+    await c.req('PATCH', '/api/settings', { stopDoubleBooking: true });
+    expect((await staff.req('GET', '/api/schedule-rules')).body.stopDoubleBooking).toBe(true);
+  });
+});

@@ -638,6 +638,10 @@ export function createApp(deps: AppDeps) {
 
   /* ----------------------------- schedule ---------------------------- */
   app.get('/api/members', async (c) => c.json(await c.var.tx((tx) => schedule.listMembers(tx))));
+  // Booking rules everyone who books needs to know (Settings itself is for the owner/Settings access).
+  app.get('/api/schedule-rules', async (c) =>
+    c.json(await c.var.tx((tx) => schedule.scheduleRules(tx))),
+  );
   app.get('/api/appointments', async (c) => {
     const range = parse(appointmentRange, {
       from: c.req.query('from'),
