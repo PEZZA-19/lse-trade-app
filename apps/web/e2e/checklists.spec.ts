@@ -42,6 +42,22 @@ test('save a checklist, then add it to a job in one tap', async ({ page }) => {
       3,
     );
   } finally {
-    await page.request.put('/api/checklist-templates', { data: before, headers });
+    // Straight to the API (not through the page), with a short limit: if the test already timed
+    // out and its page is being closed, a cleanup through page.request fails too and its error
+    // replaces the real one in the report (seen 9 Dec 2026, when the computer stalled for 77 s).
+    try {
+      const cookie = (await page.context().cookies())
+        .map((c) => c.name + '=' + c.value)
+        .join('; ');
+      const res = await fetch('http://127.0.0.1:8787/api/checklist-templates', {
+        method: 'PUT',
+        headers: { ...headers, cookie, 'content-type': 'application/json' },
+        body: JSON.stringify(before),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!res.ok) console.warn('Saved checklists not put back (' + res.status + ')');
+    } catch (e) {
+      console.warn('Saved checklists not put back', e);
+    }
   }
 });
