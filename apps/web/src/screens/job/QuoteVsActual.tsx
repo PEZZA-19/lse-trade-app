@@ -105,11 +105,13 @@ export function QuoteVsActual({ job }: { job: JobDetailDto }) {
         />
       </List>
       <List label="Job costs export">
-        <ButtonRow
-          title="Job Costs Spreadsheet"
-          sub={saving ? 'Saving…' : 'Every time entry and line, cost and sell (CSV)'}
-          onClick={() => void exportCsv()}
-        />
+        <li>
+          <ButtonRow
+            title="Job Costs Spreadsheet"
+            sub={saving ? 'Saving…' : 'Every time entry and line, cost and sell (CSV)'}
+            onClick={() => void exportCsv()}
+          />
+        </li>
       </List>
     </Section>
   );
