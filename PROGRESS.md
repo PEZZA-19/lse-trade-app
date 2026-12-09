@@ -1390,6 +1390,13 @@ Done:
   app. The trace shows the computer stalled for 77 s mid-click, so the 30 s timeout fired, and
   the cleanup PUT through the closing page then failed and hid the real error. The cleanup now
   goes straight to the API with a 5 s limit (61a1027). Passed every run since.
+- **Download All Data** (099ba3e, owner, M10): Settings › Your data › Download All Data saves
+  one ZIP, "<business> data YYYY-MM-DD.zip", with a CSV per kind of record (customers, jobs,
+  quotes, invoices, payments, bills, time, checklists, etc.), business.csv, people.csv and a
+  README with row counts. Phones get the share sheet. Secret values (tokens, enquiry-form key,
+  storage keys, hashes) and the tenant id are left out; photos and PDFs aren't included.
+  Recorded in the activity log. Hidden in the demo. Also fixed: after a quick reload Settings
+  could show the phone's older saved copy (e.g. the old labour rate) until reopened.
 - Test data note: the dev database had built up hundreds of test jobs over the weeks, which made
   the Reports e2e miss the seeded "Barn rewire" job (only the newest are listed) and left the
   labour rate at 47.50 after an interrupted run. Rebuilt lse_dev from a fresh seed (11:30).
@@ -1399,3 +1406,5 @@ Defaults chosen this session (reversible; Joe to confirm):
 
 - Q62 (new): saved checklists: Duplicate names the copy "… copy"; only the owner reorders them.
 - Q53 answered by building it: per-customer chase time, default still 7 days.
+- Q63 (new): Download All Data is owner only and has the records as spreadsheets; photos,
+  receipts and PDFs are not in it (they could be added as a second, larger download).
