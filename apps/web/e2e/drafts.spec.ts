@@ -69,3 +69,26 @@ test('a phone enquiry being typed is kept through closing the sheet, and cleared
   await expect(sheet.getByLabel('Name')).toHaveValue('');
   await expect(sheet.getByTestId('draft-hint')).toHaveCount(0);
 });
+
+test('a new customer being typed is kept through a reload, and cleared once added', async ({
+  page,
+}) => {
+  const name = 'Draft Customer ' + Date.now();
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Add customer' }).click();
+  let sheet = page.getByRole('dialog', { name: 'New Customer' });
+  await sheet.getByLabel('Name').fill(name);
+  await sheet.getByLabel('Phone').fill('07700 900456');
+  await page.reload();
+  await page.getByRole('button', { name: 'Add customer' }).click();
+  sheet = page.getByRole('dialog', { name: 'New Customer' });
+  await expect(sheet.getByLabel('Name')).toHaveValue(name);
+  await expect(sheet.getByLabel('Phone')).toHaveValue('07700 900456');
+  await expect(sheet.getByTestId('draft-hint')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByText(name + ' added')).toBeVisible();
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Add customer' }).click();
+  sheet = page.getByRole('dialog', { name: 'New Customer' });
+  await expect(sheet.getByLabel('Name')).toHaveValue('');
+});
