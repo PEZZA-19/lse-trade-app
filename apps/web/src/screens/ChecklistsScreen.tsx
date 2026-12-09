@@ -95,6 +95,7 @@ function TemplateSheet(props: {
   const [text, setText] = useState(current?.items.join('\n') ?? '');
   const save = useSaveChecklistTemplates();
   const toast = useToast();
+  const [confirming, setConfirming] = useState(false);
   const items = text
     .split(/\r?\n/)
     .map((l) => l.replace(/^\s*(?:[-*•]|\[ ?\]|\d+[.)])\s*/, '').trim())
@@ -111,6 +112,42 @@ function TemplateSheet(props: {
         : props.all.map((x, i) => (i === props.index ? t : x));
     write(next, props.index === null ? `Saved “${t.name}”` : 'Checklist saved');
   };
+  if (confirming && current)
+    return (
+      <Sheet
+        open
+        onClose={props.onClose}
+        onCancel={() => setConfirming(false)}
+        cancelLabel="Back"
+        title="Delete Checklist"
+      >
+        <p className="sheet__text">
+          Delete the saved checklist “{current.name}”? Checklists already added to jobs stay as
+          they are.
+        </p>
+        {save.error && (
+          <p className="field-error" role="alert">
+            {save.error.message}
+          </p>
+        )}
+        <div className="button-stack">
+          <Button
+            variant="destructive"
+            block
+            loading={save.isPending}
+            onClick={() =>
+              write(
+                props.all.filter((_, i) => i !== props.index),
+                `Deleted “${current.name}”`,
+              )
+            }
+          >
+            Delete Checklist
+          </Button>
+        </div>
+      </Sheet>
+    );
+
   return (
     <Sheet
       open
@@ -189,15 +226,9 @@ function TemplateSheet(props: {
             variant="plain"
             block
             className="destructive-text"
-            loading={save.isPending}
-            onClick={() =>
-              write(
-                props.all.filter((_, i) => i !== props.index),
-                `Deleted “${current.name}”`,
-              )
-            }
+            onClick={() => setConfirming(true)}
           >
-            Delete Checklist
+            Delete Checklist…
           </Button>
         </div>
       )}
