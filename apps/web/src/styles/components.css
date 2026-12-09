@@ -3060,6 +3060,11 @@ a.btn {
   flex: 1;
   min-width: 0;
 }
+.task-row > .row {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
 .task__box {
   flex: none;
   display: grid;

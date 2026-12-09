@@ -44,7 +44,8 @@ test('save a checklist, then add it to a job in one tap', async ({ page }) => {
 
     // Duplicate… starts a new saved checklist with the same items, named "… copy".
     await page.goto('/checklists');
-    await page.getByRole('button', { name: new RegExp('PAT testing ' + stamp) }).click();
+    const saved = page.getByRole('list', { name: 'Saved checklists' });
+    await saved.locator('button:not(.reorder-grip)').click();
     await page
       .getByRole('dialog', { name: 'Edit Checklist' })
       .getByRole('button', { name: 'Duplicate…' })
@@ -54,12 +55,25 @@ test('save a checklist, then add it to a job in one tap', async ({ page }) => {
     await expect(dup.getByLabel('Items')).toHaveValue('Visual check\nTest\nLabel and record');
     await dup.getByLabel('Name').fill('PAT testing ' + stamp + ' (annual)');
     await dup.getByRole('button', { name: 'Save' }).click();
+    const rows = saved.locator('button:not(.reorder-grip)');
     await expect(
-      page.getByRole('button', { name: new RegExp('PAT testing ' + stamp + ' \\(annual\\)') }),
+      rows.filter({ hasText: new RegExp('PAT testing ' + stamp + ' \\(annual\\)') }),
+    ).toHaveCount(1);
+    await expect(rows.filter({ hasText: new RegExp('PAT testing ' + stamp) })).toHaveCount(2);
+
+    // The owner puts the saved checklists in order with the grip (arrow keys here).
+    await saved
+      .getByRole('button', { name: new RegExp('Move “PAT testing ' + stamp + ' \\(annual\\)”') })
+      .focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(
+      page.getByText('“PAT testing ' + stamp + ' (annual)” moved to position 1'),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: new RegExp('^PAT testing ' + stamp + ' ') }),
-    ).toHaveCount(2);
+    await expect
+      .poll(async () =>
+        (await saved.locator('li').allInnerTexts()).map((t) => t.split('\n')[0]).join(' | '),
+      )
+      .toBe('PAT testing ' + stamp + ' (annual) | PAT testing ' + stamp);
 
     // Deleting a saved checklist asks first; Back keeps it.
     await page.goto('/checklists');
@@ -76,12 +90,8 @@ test('save a checklist, then add it to a job in one tap', async ({ page }) => {
     await confirm.getByRole('button', { name: 'Delete Checklist' }).click();
     await expect(page.getByText('Deleted “PAT testing ' + stamp + '”')).toBeVisible();
     // The duplicate stays; only the one deleted is gone.
-    await expect(
-      page.getByRole('button', { name: new RegExp('^PAT testing ' + stamp + ' ') }),
-    ).toHaveCount(1);
-    await expect(
-      page.getByRole('button', { name: new RegExp('PAT testing ' + stamp + ' \\(annual\\)') }),
-    ).toBeVisible();
+    await expect(saved.locator('li')).toHaveCount(1);
+    await expect(saved.locator('li')).toContainText('PAT testing ' + stamp + ' (annual)');
     // The job keeps the three items that came from it.
     await page.goto('/jobs/' + job.id);
     await expect(page.getByRole('list', { name: 'Checklist' }).getByRole('checkbox')).toHaveCount(

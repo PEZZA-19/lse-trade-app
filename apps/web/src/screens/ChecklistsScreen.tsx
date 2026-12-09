@@ -1,4 +1,4 @@
-import type { ChecklistTemplate } from '@lse/shared';
+import { moveItem, type ChecklistTemplate } from '@lse/shared';
 import { useState } from 'react';
 import { useChecklistTemplates, useSaveChecklistTemplates } from '../api/jobDetail';
 import { useMe } from '../api/hooks';
@@ -15,7 +15,8 @@ import {
   TextAreaField,
   TextField,
 } from '../components/ui';
-import { IconCheckCircle } from '../components/icons';
+import { IconCheckCircle, IconGrip } from '../components/icons';
+import { useDragReorder } from '../components/useDragReorder';
 
 /**
  * Saved checklists (e.g. "Consumer unit change", "PAT testing"): the owner keeps them here, and
@@ -26,6 +27,19 @@ export function ChecklistsScreen() {
   const isOwner = useMe().data?.role === 'owner';
   const [editing, setEditing] = useState<{ index: number | null; copy?: boolean } | null>(null);
   const items = list.data ?? [];
+  const save = useSaveChecklistTemplates();
+  const toast = useToast();
+  // The owner puts the saved lists in the order they like to see them (drag, or arrow keys on
+  // the grip). Each drop is saved at once; if it can't be saved, the old order comes back.
+  const { shown, grip, lifted } = useDragReorder(
+    items.map((t, index) => ({ ...t, id: t.name, index })),
+    (from, to) =>
+      save.mutate(moveItem(items, from, to), {
+        onSuccess: () => toast.show('“' + items[from]!.name + '” moved to position ' + (to + 1)),
+        onError: (e) => toast.show('Order not changed. ' + e.message, { tone: 'error' }),
+      }),
+  );
+  const canReorder = isOwner && items.length > 1;
 
   return (
     <Page
@@ -57,19 +71,50 @@ export function ChecklistsScreen() {
           }
         />
       ) : (
-        <Section footer="Add one to a job from its Checklist: Add to Checklist….">
-          <List label="Saved checklists">
-            {items.map((t, i) => (
-              <li key={t.name}>
-                <ButtonRow
-                  title={t.name}
-                  sub={t.items.slice(0, 3).join(' · ') + (t.items.length > 3 ? ' …' : '')}
-                  onClick={() => setEditing({ index: i })}
-                  chevron
-                />
-              </li>
-            ))}
+        <Section
+          footer={
+            canReorder
+              ? 'Add one to a job from its Checklist: Add to Checklist…. Drag the grips to change the order.'
+              : 'Add one to a job from its Checklist: Add to Checklist….'
+          }
+        >
+          <List label="Saved checklists" className="reorder-list">
+            {shown.map((t, i) => {
+              const lift = lifted(t.id);
+              return (
+                <li
+                  key={t.name}
+                  className={['task-row', lift.className].filter(Boolean).join(' ')}
+                  style={lift.style}
+                >
+                  <ButtonRow
+                    title={t.name}
+                    sub={t.items.slice(0, 3).join(' · ') + (t.items.length > 3 ? ' …' : '')}
+                    onClick={() => setEditing({ index: t.index })}
+                    chevron={!canReorder}
+                  />
+                  {canReorder && (
+                    <button
+                      type="button"
+                      className="reorder-grip task__grip"
+                      aria-label={
+                        'Move “' + t.name + '”, position ' + (i + 1) + ' of ' + items.length
+                      }
+                      aria-describedby="saved-reorder-help"
+                      {...grip(t.id)}
+                    >
+                      <IconGrip width={22} height={22} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </List>
+          {canReorder && (
+            <span id="saved-reorder-help" className="visually-hidden">
+              Drag to put the list in order, or use the up and down arrow keys.
+            </span>
+          )}
         </Section>
       )}
       {editing && (
