@@ -1,4 +1,4 @@
-import { formatMarkup, formatPence } from '@lse/shared';
+import { formatMarkup, formatPence, formatQty, isLowStock } from '@lse/shared';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useDeletePriceItem, usePriceItem, useSavePriceItem } from '../../api/billing';
@@ -7,6 +7,7 @@ import { IconWrench } from '../../components/icons';
 import { useToast } from '../../components/Toast';
 import {
   Button,
+  ButtonRow,
   EmptyState,
   KeyValueRow,
   LinkRow,
@@ -19,6 +20,7 @@ import { formatDayShort, formatTime } from '../../lib/dates';
 import { ConfirmSheet } from '../invoices/InvoiceSheets';
 import { Change } from './Change';
 import { PriceItemSheet } from './PriceItemSheet';
+import { StockSheet } from './StockSheet';
 
 const SOURCE = {
   created: 'Added',
@@ -32,6 +34,7 @@ export function PriceItemScreen() {
   const item = usePriceItem(id);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [stock, setStock] = useState(false);
   const isOwner = useSession().data?.role === 'owner';
   const save = useSavePriceItem(id);
   const del = useDeletePriceItem();
@@ -97,6 +100,56 @@ export function PriceItemScreen() {
           </li>
         </List>
       </Section>
+      {(it.stockQtyMilli != null || isOwner) && (
+        <Section
+          header="Stock"
+          footer={
+            it.stockQtyMilli == null
+              ? 'Keep a count of how many you have, with a reminder when it’s time to reorder.'
+              : undefined
+          }
+        >
+          <List label="Stock">
+            {it.stockQtyMilli != null && (
+              <>
+                <li>
+                  <KeyValueRow
+                    label="In stock"
+                    value={
+                      <>
+                        {isLowStock(it) && (
+                          <span className="pill pill--orange">Time to reorder</span>
+                        )}{' '}
+                        {formatQty(it.stockQtyMilli)} {it.unit}
+                      </>
+                    }
+                    strong={isLowStock(it)}
+                  />
+                </li>
+                <li>
+                  <KeyValueRow
+                    label="Reorder at"
+                    value={
+                      it.reorderAtMilli == null
+                        ? 'No reminder'
+                        : formatQty(it.reorderAtMilli) + ' ' + it.unit
+                    }
+                  />
+                </li>
+              </>
+            )}
+            {isOwner && (
+              <li>
+                <ButtonRow
+                  title={it.stockQtyMilli == null ? 'Track Stock…' : 'Change Stock…'}
+                  onClick={() => setStock(true)}
+                  chevron
+                />
+              </li>
+            )}
+          </List>
+        </Section>
+      )}
       {it.kits.length > 0 && (
         <Section
           header="Used in kits"
@@ -164,6 +217,7 @@ export function PriceItemScreen() {
           )}
         </Section>
       )}
+      {stock && <StockSheet item={it} onClose={() => setStock(false)} />}
       {editing && <PriceItemSheet open item={it} onClose={() => setEditing(false)} />}
       <ConfirmSheet
         open={deleting}

@@ -1,4 +1,4 @@
-import { formatPence } from '@lse/shared';
+import { formatPence, formatQty, isLowStock } from '@lse/shared';
 import { useState } from 'react';
 import { usePriceList } from '../../api/billing';
 import { useSession } from '../../api/hooks';
@@ -23,12 +23,14 @@ import { PriceItemSheet } from './PriceItemSheet';
 export function PriceListScreen() {
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim());
-  const [show, setShow] = useState<'active' | 'all'>('active');
+  const [show, setShow] = useState<'active' | 'all' | 'low'>('active');
   const list = usePriceList(q, show === 'all');
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const isOwner = useSession().data?.role === 'owner';
-  const items = list.data ?? [];
+  const all = list.data ?? [];
+  const lowCount = all.filter(isLowStock).length;
+  const items = show === 'low' ? all.filter(isLowStock) : all;
   return (
     <Page
       title="Price List"
@@ -58,6 +60,7 @@ export function PriceListScreen() {
         options={[
           { value: 'active', label: 'In use' },
           { value: 'all', label: 'Include switched off' },
+          { value: 'low', label: lowCount ? 'Low Stock (' + lowCount + ')' : 'Low Stock' },
         ]}
       />
       {list.isPending ? (
@@ -72,12 +75,22 @@ export function PriceListScreen() {
       ) : items.length === 0 ? (
         <EmptyState
           icon={<IconWrench />}
-          title={q ? 'No matches' : 'No items yet'}
+          title={
+            show === 'low' && all.length
+              ? 'Nothing low on stock'
+              : q
+                ? 'No matches'
+                : 'No items yet'
+          }
           message={
-            q ? `Nothing matches “${q}”.` : 'Add items one by one, or import your merchant’s CSV.'
+            show === 'low' && all.length
+              ? 'Items whose stock count is at or below their reorder level show here.'
+              : q
+                ? `Nothing matches “${q}”.`
+                : 'Add items one by one, or import your merchant’s CSV.'
           }
           action={
-            !q && isOwner ? (
+            !q && isOwner && !all.length ? (
               <Button onClick={() => setImporting(true)}>Import CSV</Button>
             ) : undefined
           }
@@ -99,7 +112,15 @@ export function PriceListScreen() {
                       )}
                     </>
                   }
-                  sub={[i.code, i.supplier, `per ${i.unit}`].filter(Boolean).join(' · ')}
+                  sub={[
+                    i.code,
+                    i.supplier,
+                    `per ${i.unit}`,
+                    i.stockQtyMilli != null &&
+                      `${formatQty(i.stockQtyMilli)} in stock${isLowStock(i) ? ', reorder' : ''}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                   meta={
                     <span className="num" style={{ textAlign: 'right' }}>
                       {formatPence(i.unitSellPence)}

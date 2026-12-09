@@ -32,6 +32,8 @@ import { audit } from './audit';
 
 export interface ItemRow extends PriceItem {
   id: string;
+  stockQtyMilli: string | number | null;
+  reorderAtMilli: string | number | null;
   updatedAt: Date;
   kitCount: number;
 }
@@ -45,7 +47,7 @@ export async function defaultMarkup(tx: Tx): Promise<number> {
 }
 
 export const ITEM_COLS =
-  'i.id, i.code, i.description, i.unit, i.supplier, i.unit_cost_pence, i.markup_bp, i.sell_price_pence, i.is_active, i.updated_at';
+  'i.id, i.code, i.description, i.unit, i.supplier, i.unit_cost_pence, i.markup_bp, i.sell_price_pence, i.is_active, i.updated_at, i.stock_qty_milli, i.reorder_at_milli';
 
 function toItemDto(r: ItemRow, markup: number): PriceItemDto {
   return {
@@ -68,6 +70,8 @@ function toItemDto(r: ItemRow, markup: number): PriceItemDto {
     ),
     kitCount: Number(r.kitCount),
     updatedAt: isoNN(r.updatedAt),
+    stockQtyMilli: r.stockQtyMilli == null ? null : Number(r.stockQtyMilli),
+    reorderAtMilli: r.reorderAtMilli == null ? null : Number(r.reorderAtMilli),
   };
 }
 
@@ -248,7 +252,10 @@ async function recordKitChanges(
 interface ItemPatch {
   id: string;
   current: ItemRow;
-  next: Partial<PriceItem>;
+  next: Partial<PriceItem> & {
+    stockQtyMilli?: number | null | undefined;
+    reorderAtMilli?: number | null | undefined;
+  };
 }
 
 /**
@@ -278,6 +285,8 @@ async function applyItemPatches(
     if (n.markupBp !== undefined) cols.markup_bp = n.markupBp;
     if (n.sellPricePence !== undefined) cols.sell_price_pence = n.sellPricePence;
     if (n.isActive !== undefined) cols.is_active = n.isActive;
+    if (n.stockQtyMilli !== undefined) cols.stock_qty_milli = n.stockQtyMilli;
+    if (n.reorderAtMilli !== undefined) cols.reorder_at_milli = n.reorderAtMilli;
     if (!Object.keys(cols).length) continue;
     try {
       await tx`UPDATE price_list_items SET ${tx(cols)} WHERE id = ${p.id}`;

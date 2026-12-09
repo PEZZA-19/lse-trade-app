@@ -42,6 +42,7 @@ const keep = (max: number) =>
     .nullable()
     .optional()
     .transform((v) => (v === undefined ? undefined : v || null));
+const stockQty = z.number().int().min(0, 'Can’t be below 0').max(100_000_000_000);
 export const priceItemUpdate = z.object({
   code: keep(60),
   description: text(300).min(1, 'Description is required').optional(),
@@ -51,6 +52,9 @@ export const priceItemUpdate = z.object({
   markupBp: z.number().int().min(10000).max(100000).nullable().optional(),
   sellPricePence: money.nullable().optional(),
   isActive: z.boolean().optional(),
+  /** Stock (S2): how many are in stock and when to reorder, in thousandths; null = not tracked. */
+  stockQtyMilli: stockQty.nullable().optional(),
+  reorderAtMilli: stockQty.nullable().optional(),
 });
 export type PriceItemUpdate = z.input<typeof priceItemUpdate>;
 
@@ -361,7 +365,13 @@ export interface PriceItemDto extends PriceItem {
   unitSellPence: Pence;
   kitCount: number;
   updatedAt: string;
+  /** Stock (S2), in thousandths; null = stock isn't tracked for this item. */
+  stockQtyMilli: number | null;
+  reorderAtMilli: number | null;
 }
+/** At or below its reorder level (only items with both a count and a level). */
+export const isLowStock = (i: { stockQtyMilli: number | null; reorderAtMilli: number | null }) =>
+  i.stockQtyMilli != null && i.reorderAtMilli != null && i.stockQtyMilli <= i.reorderAtMilli;
 export interface PriceHistoryDto {
   id: string;
   oldCostPence: Pence | null;

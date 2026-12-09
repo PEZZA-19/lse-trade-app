@@ -256,3 +256,64 @@ describe('booking rules for everyone who books', () => {
     expect((await staff.req('GET', '/api/schedule-rules')).body.stopDoubleBooking).toBe(true);
   });
 });
+
+describe('stock levels on price list items (S2)', () => {
+  it('are untracked until set; set, low-stock checked, cleared; other fields left alone', async () => {
+    const c = await client();
+    const made = await c.req('POST', '/api/price-list', {
+      code: 'STK-1',
+      description: 'Example 20A MCB',
+      unit: 'each',
+      unitCostPence: 450,
+    });
+    expect(made.status).toBe(201);
+    const id = made.body.id;
+    expect(made.body.stockQtyMilli).toBeNull();
+    expect(made.body.reorderAtMilli).toBeNull();
+
+    const set = await c.req('PATCH', '/api/price-list/' + id, {
+      stockQtyMilli: 6000,
+      reorderAtMilli: 5000,
+    });
+    expect(set.status).toBe(200);
+    expect(set.body).toMatchObject({
+      stockQtyMilli: 6000,
+      reorderAtMilli: 5000,
+      unitCostPence: 450,
+    });
+    // A stock change isn't a price change: no new price history line.
+    expect(set.body.history).toHaveLength(1);
+
+    const used = await c.req('PATCH', '/api/price-list/' + id, { stockQtyMilli: 4000 });
+    expect(used.body).toMatchObject({ stockQtyMilli: 4000, reorderAtMilli: 5000 });
+    const list = (await c.req('GET', '/api/price-list?q=STK-1')).body;
+    expect(list[0]).toMatchObject({ id, stockQtyMilli: 4000, reorderAtMilli: 5000 });
+
+    const bad = await c.req('PATCH', '/api/price-list/' + id, { stockQtyMilli: -1000 });
+    expect(bad.status).toBe(422);
+    expect(bad.body.error.details.fields.stockQtyMilli).toBeTruthy();
+
+    const off = await c.req('PATCH', '/api/price-list/' + id, {
+      stockQtyMilli: null,
+      reorderAtMilli: null,
+    });
+    expect(off.body).toMatchObject({
+      stockQtyMilli: null,
+      reorderAtMilli: null,
+      description: 'Example 20A MCB',
+    });
+  });
+
+  it('only the owner changes them', async () => {
+    const c = await client();
+    const made = await c.req('POST', '/api/price-list', {
+      description: 'Example junction box',
+      unit: 'each',
+      unitCostPence: 120,
+    });
+    const acc = await clientFor(await addMember(c.tenantId, 'accountant'), c);
+    expect(
+      (await acc.req('PATCH', '/api/price-list/' + made.body.id, { stockQtyMilli: 1000 })).status,
+    ).toBe(403);
+  });
+});

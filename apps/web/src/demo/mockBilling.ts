@@ -58,6 +58,8 @@ import type { DemoBill, DemoSupplier } from './mockBills';
 interface Item extends PriceItem {
   id: string;
   updatedAt: string;
+  stockQtyMilli?: number | null;
+  reorderAtMilli?: number | null;
 }
 interface Kit {
   id: string;
@@ -198,7 +200,13 @@ const kitsUsing = (c: BillingCtx, itemId: string) =>
   c.b.kits.filter((k) => k.lines.some((l) => l.itemId === itemId));
 
 function itemDto(c: BillingCtx, i: Item): PriceItemDto {
-  return { ...i, unitSellPence: sell(c, i), kitCount: kitsUsing(c, i.id).length };
+  return {
+    ...i,
+    stockQtyMilli: i.stockQtyMilli ?? null,
+    reorderAtMilli: i.reorderAtMilli ?? null,
+    unitSellPence: sell(c, i),
+    kitCount: kitsUsing(c, i.id).length,
+  };
 }
 function itemDetail(c: BillingCtx, i: Item): PriceItemDetailDto {
   return {
@@ -244,7 +252,7 @@ function history(
 /** Applies item changes, writes history, and records each affected kit's old and new cost. */
 export function applyPatches(
   c: BillingCtx,
-  patches: { item: Item; next: Partial<PriceItem> }[],
+  patches: { item: Item; next: Partial<Item> }[],
   source: PriceSource,
   reference: string | null,
 ): KitChangeSummary[] {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isLowStock,
   itemSell,
   kitTotals,
   kitLabourIndex,
@@ -341,5 +342,15 @@ describe('kitAddLines (labour optional per kit)', () => {
     expect(
       kitAddLines(snap(0, 60), 1000, { include: false, minutesPerKit: 60, ratePence: 4500 }),
     ).toHaveProperty('error');
+  });
+});
+
+describe('isLowStock (S2)', () => {
+  it('is low at or below the reorder level, only when both are set', () => {
+    expect(isLowStock({ stockQtyMilli: 5000, reorderAtMilli: 5000 })).toBe(true);
+    expect(isLowStock({ stockQtyMilli: 0, reorderAtMilli: 1000 })).toBe(true);
+    expect(isLowStock({ stockQtyMilli: 5001, reorderAtMilli: 5000 })).toBe(false);
+    expect(isLowStock({ stockQtyMilli: 0, reorderAtMilli: null })).toBe(false);
+    expect(isLowStock({ stockQtyMilli: null, reorderAtMilli: 5000 })).toBe(false);
   });
 });
