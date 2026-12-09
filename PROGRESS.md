@@ -1397,6 +1397,14 @@ Done:
   storage keys, hashes) and the tenant id are left out; photos and PDFs aren't included.
   Recorded in the activity log. Hidden in the demo. Also fixed: after a quick reload Settings
   could show the phone's older saved copy (e.g. the old labour rate) until reopened.
+- **Job Costs Spreadsheet** (c12e77b, M4): Job › Quote vs Actual › Job Costs Spreadsheet saves
+  one CSV with every time entry (hours × that person's cost rate, and at charge-out), every job
+  line (quoted, by hand, from supplier bills; cost and sell) and the same totals as the screen.
+  Reports access only, like Quote vs Actual.
+- **Stop double bookings** (bbbdc98, S1, migration 0038): Settings › Schedule switch, off by
+  default. When on, nobody can be booked into overlapping appointments: the booking sheet says
+  so and greys out Book, and the server refuses it (new, moved or reassigned bookings), naming
+  the other job and time. Google Calendar bookings aren't stopped. The demo follows it too.
 - Test data note: the dev database had built up hundreds of test jobs over the weeks, which made
   the Reports e2e miss the seeded "Barn rewire" job (only the newest are listed) and left the
   labour rate at 47.50 after an interrupted run. Rebuilt lse_dev from a fresh seed (11:30).
@@ -1408,3 +1416,6 @@ Defaults chosen this session (reversible; Joe to confirm):
 - Q53 answered by building it: per-customer chase time, default still 7 days.
 - Q63 (new): Download All Data is owner only and has the records as spreadsheets; photos,
   receipts and PDFs are not in it (they could be added as a second, larger download).
+- Q64 (new): Stop double bookings is off unless the owner turns it on (Q50 stays: warn, don't
+  block). A booking queued on a phone with no signal that clashes is refused when it syncs and
+  shows as failed with the reason. Bookings from Google Calendar are never refused.
