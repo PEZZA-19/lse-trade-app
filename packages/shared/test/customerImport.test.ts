@@ -92,10 +92,7 @@ describe('pasted straight from a spreadsheet', () => {
 
   it('leaves out archived customers from a Download All Data file', () => {
     const r = customerRowsFromCsv(
-      'id,name,archived_at
-a,Ann Example,
-b,Bob Example,2026-01-02T10:00:00.000Z
-',
+      'id,name,archived_at\r\na,Ann Example,\r\nb,Bob Example,2026-01-02T10:00:00.000Z\r\n',
     );
     expect(r.rows.map((x) => x.name)).toEqual(['Ann Example']);
     expect(r.errors).toEqual([{ row: 3, message: 'Archived customer, left out' }]);
