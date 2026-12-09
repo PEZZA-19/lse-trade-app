@@ -428,7 +428,7 @@ export function JobScreen() {
 
       <PhotosSection job={j} />
 
-      <QuoteVsActual jobId={j.id} />
+      <QuoteVsActual job={j} />
 
       {j.history.length > 0 && (
         <Section header="History" footer="Every stage change, automatic or by hand.">

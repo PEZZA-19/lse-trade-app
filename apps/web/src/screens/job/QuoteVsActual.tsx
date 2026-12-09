@@ -1,8 +1,12 @@
-import { canSee, formatMinutes, formatPence, marginBp } from '@lse/shared';
+import { canSee, formatMinutes, formatPence, marginBp, type JobDetailDto } from '@lse/shared';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAccess } from '../../api/hooks';
 import { useJobCosting } from '../../api/team';
-import { KeyValueRow, List, Section } from '../../components/ui';
+import { ButtonRow, KeyValueRow, List, Section } from '../../components/ui';
+import { useToast } from '../../components/Toast';
+import { jobCostsCsv } from '../../lib/jobCostsCsv';
+import { saveFile } from '../business/format';
 
 const signed = (p: number) => `${p < 0 ? '−' : ''}${formatPence(Math.abs(p))}`;
 
@@ -11,10 +15,24 @@ const signed = (p: number) => `${p < 0 ? '−' : ''}${formatPence(Math.abs(p))}`
  * (revenue − labour at each person's cost rate − materials at cost). Updates as time and
  * materials are added.
  */
-export function QuoteVsActual({ jobId }: { jobId: string }) {
+export function QuoteVsActual({ job }: { job: JobDetailDto }) {
   const allowed = canSee(useAccess(), 'reports');
-  const c = useJobCosting(jobId, allowed);
+  const c = useJobCosting(job.id, allowed);
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
   if (!allowed || !c.data) return null;
+  const costing = c.data;
+  // Every time entry and line with cost and sell, for checking in a spreadsheet.
+  const exportCsv = async () => {
+    setSaving(true);
+    try {
+      await saveFile(jobCostsCsv(job, costing), job.number + ' costs.csv');
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Couldn’t save the spreadsheet');
+    } finally {
+      setSaving(false);
+    }
+  };
   const { profit: p, quoted: q, labour } = c.data;
   const bp = marginBp(p.expectedProfitPence, p.revenuePence);
   const soFarBp = marginBp(p.profitPence, p.invoicedPence);
@@ -84,6 +102,13 @@ export function QuoteVsActual({ jobId }: { jobId: string }) {
             </span>
           }
           strong
+        />
+      </List>
+      <List label="Job costs export">
+        <ButtonRow
+          title="Job Costs Spreadsheet"
+          sub={saving ? 'Saving…' : 'Every time entry and line, cost and sell (CSV)'}
+          onClick={() => void exportCsv()}
         />
       </List>
     </Section>
