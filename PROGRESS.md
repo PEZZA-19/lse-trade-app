@@ -1411,6 +1411,10 @@ Done:
 - **Performance budget** (3de755b, S5): `pnpm size` (run by `pnpm check`) fails if the first load
   passes 200 KB JS / 40 KB CSS gzipped, or a later screen passes 150 KB (PDF tools 600 KB).
   Today 183.6 KB JS, 10.9 KB CSS.
+- **Import customers from a spreadsheet** (aaee09d, S7, owner): Customers › Import from a
+  Spreadsheet… Paste or pick a CSV; any column order and forgiving headers. Preview first: who
+  will be added, who is left out and why (already in the app by name or email, repeated in the
+  file, no name, bad email). Nothing is merged or overwritten; the same file twice adds nothing.
 - Test data note: the dev database had built up hundreds of test jobs over the weeks, which made
   the Reports e2e miss the seeded "Barn rewire" job (only the newest are listed) and left the
   labour rate at 47.50 after an interrupted run. Rebuilt lse_dev from a fresh seed (11:30).
@@ -1425,3 +1429,6 @@ Defaults chosen this session (reversible; Joe to confirm):
 - Q64 (new): Stop double bookings is off unless the owner turns it on (Q50 stays: warn, don't
   block). A booking queued on a phone with no signal that clashes is refused when it syncs and
   shows as failed with the reason. Bookings from Google Calendar are never refused.
+- Q65 (new): customer import is owner only, and a name or email already in the app means the
+  line is left out (never merged). Should it offer to fill in missing details on the existing
+  customer instead? Sites and contacts aren't imported yet (address goes to the billing address).
