@@ -54,3 +54,24 @@ describe('customer import from a spreadsheet', () => {
     expect(sameNameKey('  Demo   FARM ltd ')).toBe(sameNameKey('demo farm Ltd'));
   });
 });
+
+describe('pasted straight from a spreadsheet', () => {
+  it('reads tab-separated rows (copied from Google Sheets or Excel) and semicolons', () => {
+    const tsv = 'Name\tEmail\tPhone\nAnne Example\tanne@example.test\t01481 000001\n';
+    expect(customerRowsFromCsv(tsv).rows[0]).toMatchObject({
+      name: 'Anne Example',
+      email: 'anne@example.test',
+      phone: '01481 000001',
+    });
+    const semi = 'Name;Address\n"Le Page, Anne";1 Rue de Haut\n';
+    expect(customerRowsFromCsv(semi).rows[0]).toMatchObject({
+      name: 'Le Page, Anne',
+      billingAddress: '1 Rue de Haut',
+    });
+    // A comma file with a semicolon inside a field stays a comma file.
+    expect(customerRowsFromCsv('Name,Notes\nBob,"a; b"\n').rows[0]).toMatchObject({
+      name: 'Bob',
+      notes: 'a; b',
+    });
+  });
+});

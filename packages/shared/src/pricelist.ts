@@ -442,8 +442,26 @@ export interface PriceImportResultDto {
 
 /* ---------------------------------- CSV --------------------------------- */
 
-/** RFC 4180-ish: quoted fields, doubled quotes, CRLF/LF, a leading BOM; blank lines skipped. */
-export function parseCsv(input: string): string[][] {
+/**
+ * The separator a pasted or saved table uses: a tab when copied straight out of Google Sheets
+ * or Excel, a semicolon from Excel in some countries, otherwise a comma. Judged on the first line.
+ */
+export function detectDelimiter(input: string): ',' | '\t' | ';' {
+  const first = input.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] ?? '';
+  const count = (ch: string) => first.split(ch).length - 1;
+  const tabs = count('\t');
+  const commas = count(',');
+  const semis = count(';');
+  if (tabs > 0 && tabs >= commas) return '\t';
+  if (semis > 0 && semis > commas) return ';';
+  return ',';
+}
+
+/**
+ * RFC 4180-ish: quoted fields, doubled quotes, CRLF/LF, a leading BOM; blank lines skipped.
+ * The separator is found from the first line (comma, tab or semicolon) unless given.
+ */
+export function parseCsv(input: string, delimiter = detectDelimiter(input)): string[][] {
   const s = input.replace(/^\uFEFF/, '');
   const rows: string[][] = [];
   let row: string[] = [];
@@ -473,7 +491,7 @@ export function parseCsv(input: string): string[][] {
     if (c === '"' && field.trim() === '') {
       quoted = true;
       field = '';
-    } else if (c === ',') {
+    } else if (c === delimiter) {
       row.push(field);
       field = '';
     } else if (c === '\n' || c === '\r') {

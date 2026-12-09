@@ -105,7 +105,7 @@ export function ImportCustomersSheet(props: { open: boolean; onClose: () => void
         <>
           <Section
             footer={
-              'From another app’s export, Google Sheets or Excel (saved as CSV). Columns can be in any order; only a name is needed (or First name and Last name). Header, for example: ' +
+              'From another app’s export, a CSV file, or rows copied straight out of Google Sheets or Excel and pasted here. Columns can be in any order; only a name is needed (or First name and Last name). Header, for example: ' +
               SAMPLE
             }
           >
