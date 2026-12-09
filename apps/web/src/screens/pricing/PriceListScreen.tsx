@@ -119,11 +119,11 @@ export function PriceListScreen() {
                     </>
                   }
                   sub={[
+                    i.stockQtyMilli != null &&
+                      `${formatQty(i.stockQtyMilli)} in stock${isLowStock(i) ? ', reorder' : ''}`,
                     i.code,
                     i.supplier,
                     `per ${i.unit}`,
-                    i.stockQtyMilli != null &&
-                      `${formatQty(i.stockQtyMilli)} in stock${isLowStock(i) ? ', reorder' : ''}`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}

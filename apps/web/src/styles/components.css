@@ -2923,6 +2923,13 @@ a.btn {
 .button-pair > :only-child {
   margin-left: auto;
 }
+/* Two equal buttons (Stock: Used 1 · Add 1). */
+.button-pair--even {
+  margin-bottom: var(--space-3);
+}
+.button-pair--even > * {
+  flex: 1;
+}
 
 /* Settings › Job stages › Change order: rows with a grip, lifted while dragged. */
 .reorder-list li {

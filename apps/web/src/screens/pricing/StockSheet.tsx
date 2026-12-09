@@ -76,7 +76,7 @@ export function StockSheet(props: { item: PriceItemDetailDto; onClose: () => voi
           />
         </List>
       </Section>
-      <div className="button-pair" role="group" aria-label="Adjust the count">
+      <div className="button-pair button-pair--even" role="group" aria-label="Adjust the count">
         <Button
           variant="secondary"
           disabled={qtyMilli == null || qtyMilli < 1000}
