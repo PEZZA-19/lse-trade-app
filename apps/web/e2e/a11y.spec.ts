@@ -93,9 +93,21 @@ test('no accessibility failures in the common sheets', async ({ page }) => {
     await check(`Today › ${b}`);
   }
   await page.goto(`/jobs/${jobs.items[0].id}`);
-  for (const b of ['Customer Sign-off…', 'Repeat Job…', 'Add to Checklist…']) {
+  for (const b of ['Customer Sign-off…', 'Repeat Job…', 'Add to Checklist…', 'Add Note…']) {
     await page.getByRole('button', { name: b }).click();
     await check(`Job › ${b}`);
   }
+  // Import Customers, and its preview (nothing is imported).
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Import from a Spreadsheet…' }).click();
+  await check('Customers › Import');
+  await page.getByRole('button', { name: 'Import from a Spreadsheet…' }).click();
+  const imp = page.getByRole('dialog', { name: 'Import Customers' });
+  await imp
+    .getByRole('textbox', { name: 'CSV' })
+    .fill('Name,Email\nDemo Farm Ltd,\nA11y Example,\n');
+  await imp.getByRole('button', { name: 'Preview' }).click();
+  await expect(imp.getByText('Nothing is saved yet')).toBeVisible();
+  await check('Customers › Import preview');
   expect(failures, failures.join('\n')).toEqual([]);
 });
