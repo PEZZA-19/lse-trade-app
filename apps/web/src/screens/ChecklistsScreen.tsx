@@ -24,7 +24,7 @@ import { IconCheckCircle } from '../components/icons';
 export function ChecklistsScreen() {
   const list = useChecklistTemplates();
   const isOwner = useMe().data?.role === 'owner';
-  const [editing, setEditing] = useState<{ index: number | null } | null>(null);
+  const [editing, setEditing] = useState<{ index: number | null; copy?: boolean } | null>(null);
   const items = list.data ?? [];
 
   return (
@@ -74,8 +74,11 @@ export function ChecklistsScreen() {
       )}
       {editing && (
         <TemplateSheet
+          key={editing.copy ? 'copy' : 'edit'}
           all={items}
           index={editing.index}
+          copy={!!editing.copy}
+          onDuplicate={() => setEditing({ index: editing.index, copy: true })}
           readOnly={!isOwner}
           onClose={() => setEditing(null)}
         />
@@ -87,11 +90,24 @@ export function ChecklistsScreen() {
 function TemplateSheet(props: {
   all: ChecklistTemplate[];
   index: number | null;
+  /** Start a new saved checklist from this one's items (Duplicate…). */
+  copy?: boolean;
+  onDuplicate?: () => void;
   readOnly: boolean;
   onClose: () => void;
 }) {
+  const taken = new Set(props.all.map((x) => x.name.toLowerCase()));
+  const copyName = (base: string) => {
+    for (let n = 1; ; n++) {
+      const suffix = n === 1 ? ' copy' : ' copy ' + n;
+      const name = base.slice(0, 60 - suffix.length).trimEnd() + suffix;
+      if (!taken.has(name.toLowerCase())) return name;
+    }
+  };
   const current = props.index === null ? null : props.all[props.index]!;
-  const [name, setName] = useState(current?.name ?? '');
+  const [name, setName] = useState(
+    current ? (props.copy ? copyName(current.name) : current.name) : '',
+  );
   const [text, setText] = useState(current?.items.join('\n') ?? '');
   const save = useSaveChecklistTemplates();
   const toast = useToast();
@@ -106,11 +122,9 @@ function TemplateSheet(props: {
   const submit = () => {
     if (!ready || save.isPending || props.readOnly) return;
     const t = { name: name.trim(), items };
-    const next =
-      props.index === null
-        ? [...props.all, t]
-        : props.all.map((x, i) => (i === props.index ? t : x));
-    write(next, props.index === null ? `Saved “${t.name}”` : 'Checklist saved');
+    const isNew = props.index === null || !!props.copy;
+    const next = isNew ? [...props.all, t] : props.all.map((x, i) => (i === props.index ? t : x));
+    write(next, isNew ? `Saved “${t.name}”` : 'Checklist saved');
   };
   if (confirming && current)
     return (
@@ -122,8 +136,8 @@ function TemplateSheet(props: {
         title="Delete Checklist"
       >
         <p className="sheet__text">
-          Delete the saved checklist “{current.name}”? Checklists already added to jobs stay as
-          they are.
+          Delete the saved checklist “{current.name}”? Checklists already added to jobs stay as they
+          are.
         </p>
         {save.error && (
           <p className="field-error" role="alert">
@@ -154,7 +168,7 @@ function TemplateSheet(props: {
       title={
         props.readOnly
           ? (current?.name ?? 'Checklist')
-          : current
+          : current && !props.copy
             ? 'Edit Checklist'
             : 'New Checklist'
       }
@@ -220,8 +234,11 @@ function TemplateSheet(props: {
           {save.error.message}
         </p>
       )}
-      {current && !props.readOnly && (
+      {current && !props.readOnly && !props.copy && (
         <div className="button-stack">
+          <Button variant="plain" block onClick={() => props.onDuplicate?.()}>
+            Duplicate…
+          </Button>
           <Button
             variant="plain"
             block

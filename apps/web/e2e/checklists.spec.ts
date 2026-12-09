@@ -42,9 +42,30 @@ test('save a checklist, then add it to a job in one tap', async ({ page }) => {
       3,
     );
 
-    // Deleting a saved checklist asks first; Back keeps it.
+    // Duplicate… starts a new saved checklist with the same items, named "… copy".
     await page.goto('/checklists');
     await page.getByRole('button', { name: new RegExp('PAT testing ' + stamp) }).click();
+    await page
+      .getByRole('dialog', { name: 'Edit Checklist' })
+      .getByRole('button', { name: 'Duplicate…' })
+      .click();
+    const dup = page.getByRole('dialog', { name: 'New Checklist' });
+    await expect(dup.getByLabel('Name')).toHaveValue('PAT testing ' + stamp + ' copy');
+    await expect(dup.getByLabel('Items')).toHaveValue('Visual check\nTest\nLabel and record');
+    await dup.getByLabel('Name').fill('PAT testing ' + stamp + ' (annual)');
+    await dup.getByRole('button', { name: 'Save' }).click();
+    await expect(
+      page.getByRole('button', { name: new RegExp('PAT testing ' + stamp + ' \\(annual\\)') }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: new RegExp('^PAT testing ' + stamp + ' ') }),
+    ).toHaveCount(2);
+
+    // Deleting a saved checklist asks first; Back keeps it.
+    await page.goto('/checklists');
+    await page
+      .getByRole('button', { name: new RegExp('^PAT testing ' + stamp + ' Visual') })
+      .click();
     const edit = page.getByRole('dialog', { name: 'Edit Checklist' });
     await edit.getByRole('button', { name: 'Delete Checklist…' }).click();
     const confirm = page.getByRole('dialog', { name: 'Delete Checklist' });
@@ -54,7 +75,13 @@ test('save a checklist, then add it to a job in one tap', async ({ page }) => {
     await edit.getByRole('button', { name: 'Delete Checklist…' }).click();
     await confirm.getByRole('button', { name: 'Delete Checklist' }).click();
     await expect(page.getByText('Deleted “PAT testing ' + stamp + '”')).toBeVisible();
-    await expect(page.getByText('No saved checklists yet')).toBeVisible();
+    // The duplicate stays; only the one deleted is gone.
+    await expect(
+      page.getByRole('button', { name: new RegExp('^PAT testing ' + stamp + ' ') }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole('button', { name: new RegExp('PAT testing ' + stamp + ' \\(annual\\)') }),
+    ).toBeVisible();
     // The job keeps the three items that came from it.
     await page.goto('/jobs/' + job.id);
     await expect(page.getByRole('list', { name: 'Checklist' }).getByRole('checkbox')).toHaveCount(
