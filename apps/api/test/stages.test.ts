@@ -5,7 +5,9 @@ import { withTenant } from '../src/db/client';
 import * as jobs from '../src/services/jobs';
 import { SYSTEM_STAGE_DEFAULTS } from '@lse/shared';
 
-const hourFromNow = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
+// One fixed 'now' per file, so two times taken a millisecond apart can't skew a duration.
+const NOW = Date.now();
+const hourFromNow = (h: number) => new Date(NOW + h * 3600_000).toISOString();
 
 async function newJob(c: Client) {
   const cust = await seedCustomer(c);

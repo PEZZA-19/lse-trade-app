@@ -3,7 +3,9 @@ import { createApp } from '../src/app';
 import { app, client, clientFor, seedCustomer, type Client } from './api-helpers';
 import { addMember, adminSql, appSql } from './helpers';
 
-const h = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+// One fixed 'now' per file, so two times taken a millisecond apart can't skew a duration.
+const NOW = Date.now();
+const h = (hours: number) => new Date(NOW + hours * 3_600_000).toISOString();
 const fetchFeed = async (path: string, a = app) => {
   const res = await a.request(path);
   return { status: res.status, type: res.headers.get('content-type'), text: await res.text() };
