@@ -996,12 +996,17 @@ select.field__input {
   font: var(--text-subhead);
 }
 .readiness strong {
-  color: var(--orange);
+  /* The "ink" shade: plain orange on the orange tint is below 4.5:1. */
+  color: var(--orange-ink);
 }
 .send-blocked {
   margin: var(--space-2) 0 0;
   font: var(--text-footnote);
   color: var(--label-2);
+}
+/* A link inside a sentence needs more than colour to stand out (WCAG 1.4.1). */
+.send-blocked a {
+  text-decoration: underline;
 }
 .seq {
   border: 0;
