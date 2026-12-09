@@ -3,9 +3,11 @@ import {
   invoiceDocument,
   quoteDocument,
   statementDocument,
+  statementSummaries,
   type BusinessDocument,
+  type StatementSummaryDto,
 } from '@lse/shared';
-import { renderPdf } from '@lse/shared/pdf';
+import { renderPdf, renderPdfBundle } from '@lse/shared/pdf';
 import type { Tx } from '../db/client';
 import { getCreditNote } from './creditNotes';
 import { getInvoice, listInvoices, today } from './invoices';
@@ -84,6 +86,29 @@ export async function statementDoc(tx: Tx, customerId: string): Promise<Business
     jobIds.has(i.jobId),
   );
   return statementDocument(to, owed, await getSettings(tx), await today(tx));
+}
+
+/** Everyone who owes money today, by name (Invoices › Statements). */
+export async function statementList(tx: Tx): Promise<StatementSummaryDto[]> {
+  return statementSummaries(await listInvoices(tx, { filter: 'outstanding' }), await today(tx));
+}
+
+/** Every customer's statement, in the same order as the list. */
+export async function allStatementDocs(tx: Tx): Promise<BusinessDocument[]> {
+  const docs: BusinessDocument[] = [];
+  for (const r of await statementList(tx)) docs.push(await statementDoc(tx, r.customerId));
+  return docs;
+}
+
+/** All the statements in one PDF, each starting on its own page. */
+export async function allStatementsPdf(
+  tx: Tx,
+): Promise<{ bytes: Uint8Array; fileName: string; count: number }> {
+  const docs = await allStatementDocs(tx);
+  const day = await today(tx);
+  const business = (await getSettings(tx)).name;
+  const bytes = await renderPdfBundle(docs, `Statements ${day}`, business);
+  return { bytes, fileName: `Statements ${day}.pdf`, count: docs.length };
 }
 
 export const pdfOf = renderPdf;

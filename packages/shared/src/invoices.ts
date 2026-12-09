@@ -250,6 +250,7 @@ export interface InvoiceSummaryDto {
   jobId: string;
   jobNumber: string;
   jobTitle: string;
+  customerId: string;
   customerName: string;
   status: InvoiceStatus;
   displayStatus: InvoiceDisplayStatus;

@@ -1,4 +1,4 @@
-import type { BusinessDocument } from '@lse/shared';
+import type { BusinessDocument, StatementSummaryDto } from '@lse/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
@@ -32,6 +32,34 @@ export async function getPdf(kind: DocSource, id: string, doc: BusinessDocument)
   const { renderPdf } = await import('@lse/shared/pdf');
   const bytes = await renderPdf(doc);
   return new Blob([bytes as BlobPart], { type: 'application/pdf' });
+}
+
+/** Everyone who owes money today, by name (Invoices › Statements). */
+export const useStatementList = () =>
+  useQuery({
+    queryKey: ['invoices', 'statements'] as const,
+    queryFn: () => api<StatementSummaryDto[]>('GET', '/invoices/statements'),
+  });
+
+/**
+ * Every customer's statement in one PDF (each on its own pages). From the server when online;
+ * otherwise built on the device from the same layout models.
+ */
+export async function getAllStatementsPdf(): Promise<{ blob: Blob; fileName: string }> {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Guernsey' }).format(new Date());
+  const fileName = `Statements ${day}.pdf`;
+  if (import.meta.env.VITE_DEMO !== '1') {
+    try {
+      const res = await fetch('/api/invoices/statements/pdf', { credentials: 'same-origin' });
+      if (res.ok) return { blob: await res.blob(), fileName };
+    } catch {
+      /* no signal: render locally below */
+    }
+  }
+  const docs = await api<BusinessDocument[]>('GET', '/invoices/statements/documents');
+  const { renderPdfBundle } = await import('@lse/shared/pdf');
+  const bytes = await renderPdfBundle(docs, `Statements ${day}`, docs[0]?.business.name ?? '');
+  return { blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }), fileName };
 }
 
 export type ShareOutcome = 'shared' | 'downloaded' | 'cancelled';

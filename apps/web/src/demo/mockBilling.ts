@@ -428,6 +428,7 @@ function summary(c: BillingCtx, i: Invoice): InvoiceSummaryDto {
     jobId: j.id,
     jobNumber: j.number,
     jobTitle: j.title,
+    customerId: j.customerId,
     customerName: c.customer(j.customerId).name,
     status: i.status,
     displayStatus: displayStatus(i, today()),

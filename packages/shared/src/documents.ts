@@ -459,6 +459,59 @@ function statementReference(owed: InvoiceSummaryDto[]): string {
 }
 
 /**
+ * The invoices a statement lists: numbered (approved or sent), not a customer credit, with money
+ * still owed; oldest due first.
+ */
+export function statementInvoices(invoices: InvoiceSummaryDto[]): InvoiceSummaryDto[] {
+  return invoices
+    .filter((i) => i.number && i.status !== 'draft' && i.status !== 'credit' && i.balancePence > 0)
+    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+}
+
+/** One row on the Statements screen: a customer who owes money, and how much. */
+export interface StatementSummaryDto {
+  customerId: string;
+  customerName: string;
+  invoiceCount: number;
+  owedPence: number;
+  overduePence: number;
+  /** The earliest due date among what they owe (null when none has a due date). */
+  oldestDueDate: string | null;
+}
+
+/**
+ * Everyone who would get a statement today (Invoices › Statements), by name. Same rule as the
+ * statement itself, so every row opens a statement with the same total.
+ */
+export function statementSummaries(
+  invoices: InvoiceSummaryDto[],
+  today: string,
+): StatementSummaryDto[] {
+  const by = new Map<string, StatementSummaryDto>();
+  for (const i of statementInvoices(invoices)) {
+    const row = by.get(i.customerId) ?? {
+      customerId: i.customerId,
+      customerName: i.customerName,
+      invoiceCount: 0,
+      owedPence: 0,
+      overduePence: 0,
+      oldestDueDate: null,
+    };
+    row.invoiceCount++;
+    row.owedPence += i.balancePence;
+    if (i.dueDate && i.dueDate < today) row.overduePence += i.balancePence;
+    if (i.dueDate && (!row.oldestDueDate || i.dueDate < row.oldestDueDate))
+      row.oldestDueDate = i.dueDate;
+    by.set(i.customerId, row);
+  }
+  return [...by.values()].sort(
+    (a, b) =>
+      a.customerName.localeCompare(b.customerName, 'en-GB', { sensitivity: 'base' }) ||
+      a.customerId.localeCompare(b.customerId),
+  );
+}
+
+/**
  * A customer statement: every invoice they still owe money on, oldest due first, with the total
  * owed and how much of it is overdue. It is a summary only and doesn't change any invoice.
  */
@@ -468,9 +521,7 @@ export function statementDocument(
   s: Business,
   today: string,
 ): BusinessDocument {
-  const owed = invoices
-    .filter((i) => i.number && i.status !== 'draft' && i.status !== 'credit' && i.balancePence > 0)
-    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  const owed = statementInvoices(invoices);
   const rows: DocRow[] = owed.map((i) => {
     const late = !!i.dueDate && i.dueDate < today;
     const paid = i.paidPence + i.creditedPence;

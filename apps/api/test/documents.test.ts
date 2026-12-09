@@ -198,3 +198,91 @@ describe('customer statements', () => {
     expect(missing.status).toBe(404);
   });
 });
+
+describe('statements for everyone (Invoices › Statements)', () => {
+  /** A customer with one approved (owed) invoice, or a draft only when `approve` is false. */
+  async function owing(c: Client, name: string, approve = true) {
+    // Approving needs the bank details that go on the invoice.
+    await c.req('PATCH', '/api/settings', {
+      bankAccountName: 'Test Electrical',
+      bankSortCode: '400000',
+      bankAccountNumber: '12345678',
+    });
+    const cust = await seedCustomer(c, { name });
+    const q = (
+      await c.req('POST', '/api/quotes', {
+        customerId: cust.id,
+        siteId: cust.sites[0].id,
+        title: `Work for ${name}`,
+        lines: [{ kind: 'labour', description: 'Install and test', qtyMilli: 2000 }],
+      })
+    ).body;
+    await c.req('POST', `/api/quotes/${q.id}/send`);
+    await c.req('POST', `/api/quotes/${q.id}/accept`, { acceptedOptions: [] });
+    const job = (await c.req('POST', `/api/quotes/${q.id}/convert`)).body;
+    const inv = (
+      await c.req('POST', `/api/jobs/${job.id}/invoices`, { source: 'quote', mode: 'whole' })
+    ).body;
+    if (!approve) return { cust, inv };
+    const ok = await c.req('POST', `/api/invoices/${inv.id}/approve`, undefined, {
+      'if-match': `"${inv.version}"`,
+    });
+    expect(ok.status).toBe(200);
+    return { cust, inv: ok.body };
+  }
+
+  it('lists everyone who owes, by name; one PDF holds every statement; nothing owed says so', async () => {
+    const c = await client();
+    const none = await c.req('GET', '/api/invoices/statements/pdf');
+    expect(none.status).toBe(422);
+    expect((await c.req('GET', '/api/invoices/statements')).body).toEqual([]);
+
+    const zed = await owing(c, 'Zed Farm');
+    const abbey = await owing(c, 'Abbey Cottage');
+    await owing(c, 'Draft Only', false);
+    const r = await c.req('GET', '/api/invoices/statements');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual([
+      {
+        customerId: abbey.cust.id,
+        customerName: 'Abbey Cottage',
+        invoiceCount: 1,
+        owedPence: abbey.inv.totalPence,
+        overduePence: 0,
+        oldestDueDate: abbey.inv.dueDate,
+      },
+      {
+        customerId: zed.cust.id,
+        customerName: 'Zed Farm',
+        invoiceCount: 1,
+        owedPence: zed.inv.totalPence,
+        overduePence: 0,
+        oldestDueDate: zed.inv.dueDate,
+      },
+    ]);
+    // Each row's total matches that customer's own statement.
+    const one = (await c.req('GET', `/api/invoices/statement/${zed.cust.id}/document`)).body;
+    expect(one.totals[0].pence).toBe(r.body[1].owedPence);
+
+    const docs = (await c.req('GET', '/api/invoices/statements/documents')).body;
+    expect(docs.map((d: { billTo: { name: string } }) => d.billTo.name)).toEqual([
+      'Abbey Cottage',
+      'Zed Farm',
+    ]);
+    const { res, bytes } = await pdf(c, '/api/invoices/statements/pdf');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    expect(res.headers.get('content-disposition')).toMatch(/Statements%20\d{4}-\d{2}-\d{2}\.pdf/);
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
+  });
+
+  it('only for people with Accounts access; another business’s customers never show', async () => {
+    const c = await client();
+    await owing(c, 'Mine Ltd');
+    const other = await client();
+    expect((await other.req('GET', '/api/invoices/statements')).body).toEqual([]);
+    const sub = await clientFor(await addMember(c.tenantId, 'subcontractor'), c);
+    for (const p of ['', '/documents', '/pdf'])
+      expect((await sub.req('GET', `/api/invoices/statements${p}`)).status).toBe(403);
+  });
+});

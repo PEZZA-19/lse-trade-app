@@ -389,3 +389,25 @@ export async function renderPdf(doc: BusinessDocument): Promise<Uint8Array> {
     });
   return pdf.save();
 }
+
+/**
+ * Several documents in one PDF (e.g. every customer's statement, to print or save at once). Each
+ * keeps its own pages and "Page i of n", and starts on a new page.
+ */
+export async function renderPdfBundle(
+  docs: BusinessDocument[],
+  title: string,
+  author: string,
+): Promise<Uint8Array> {
+  const out = await PDFDocument.create();
+  out.setTitle(pdfSafe(title));
+  out.setAuthor(pdfSafe(author));
+  out.setCreator(pdfSafe(author));
+  out.setProducer(pdfSafe(author));
+  for (const d of docs) {
+    const one = await PDFDocument.load(await renderPdf(d));
+    for (const p of await out.copyPages(one, one.getPageIndices())) out.addPage(p);
+  }
+  if (!docs.length) out.addPage(A4);
+  return out.save();
+}

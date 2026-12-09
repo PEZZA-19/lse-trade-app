@@ -10,6 +10,7 @@ const PAGES = [
   '/more',
   '/customers',
   '/invoices',
+  '/invoices/statements',
   '/my-time',
   '/team-time',
   '/checklists',

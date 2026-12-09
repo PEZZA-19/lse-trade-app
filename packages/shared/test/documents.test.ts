@@ -9,9 +9,10 @@ import {
   quoteDocument,
   splitLines,
   statementDocument,
+  statementSummaries,
 } from '../src/documents';
 import type { InvoiceDetailDto, InvoiceLineDto, InvoiceSummaryDto } from '../src/invoices';
-import { pdfSafe, renderPdf } from '../src/pdf';
+import { pdfSafe, renderPdf, renderPdfBundle } from '../src/pdf';
 
 const business = {
   name: 'Little Sark Electric',
@@ -60,6 +61,7 @@ function invoice(p: Partial<InvoiceDetailDto> = {}): InvoiceDetailDto {
     number: '122-2',
     jobId: 'j1',
     jobNumber: '122',
+    customerId: 'c1',
     jobTitle: 'Board upgrade',
     customerName: 'Alex Example',
     status: 'approved',
@@ -415,6 +417,7 @@ describe('statementDocument', () => {
     jobId: 'j',
     jobNumber: '100',
     jobTitle: 'Rewire',
+    customerId: 'c-example',
     customerName: 'Example Customer',
     status: 'sent',
     displayStatus: 'sent',
@@ -473,5 +476,59 @@ describe('statementDocument', () => {
     expect(doc.payment).toBeNull();
     const bytes = await renderPdf(statementDocument(to, [inv({})], business, '2026-12-02'));
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  });
+
+  it('one row per customer who owes, by name, with the same rule as the statement', () => {
+    const rows = statementSummaries(
+      [
+        inv({ id: '1', customerId: 'z', customerName: 'zed Farm', balancePence: 1000 }),
+        inv({
+          id: '2',
+          customerId: 'a',
+          customerName: 'Abbey Cottage',
+          dueDate: '2026-12-20',
+          balancePence: 5000,
+        }),
+        inv({
+          id: '3',
+          customerId: 'a',
+          customerName: 'Abbey Cottage',
+          dueDate: '2026-11-20',
+          balancePence: 7500,
+        }),
+        // Not on a statement: a draft, a paid invoice, a customer credit.
+        inv({ id: '4', customerId: 'd', number: null, status: 'draft', balancePence: 999 }),
+        inv({ id: '5', customerId: 'p', status: 'paid', balancePence: 0 }),
+        inv({ id: '6', customerId: 'k', status: 'credit', balancePence: -2000 }),
+      ],
+      '2026-12-02',
+    );
+    expect(rows).toEqual([
+      {
+        customerId: 'a',
+        customerName: 'Abbey Cottage',
+        invoiceCount: 2,
+        owedPence: 12500,
+        overduePence: 7500,
+        oldestDueDate: '2026-11-20',
+      },
+      {
+        customerId: 'z',
+        customerName: 'zed Farm',
+        invoiceCount: 1,
+        owedPence: 1000,
+        overduePence: 1000,
+        oldestDueDate: '2026-12-01',
+      },
+    ]);
+    expect(statementSummaries([], '2026-12-02')).toEqual([]);
+  });
+
+  it('bundles several statements into one PDF, each on its own pages', async () => {
+    const one = statementDocument(to, [inv({})], business, '2026-12-02');
+    const bytes = await renderPdfBundle([one, one, one], 'Statements 2026-12-02', 'Test');
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getPageCount()).toBe(3);
+    expect(pdf.getTitle()).toBe('Statements 2026-12-02');
   });
 });

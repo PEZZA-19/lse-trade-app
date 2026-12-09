@@ -12,6 +12,7 @@ import {
   invoiceDocument,
   quoteDocument,
   statementDocument,
+  statementSummaries,
   checklistTemplates,
   EXAMPLE_CHECKLISTS,
   type ChecklistTemplate,
@@ -718,10 +719,22 @@ function statementFor(customerId: string): BusinessDocument {
       undefined,
     ) as InvoiceSummaryDto[]
   ).filter((i) => jobIds.has(i.jobId));
-  const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Guernsey' }).format(
-    new Date(),
-  );
-  return statementDocument(to, owed, settingsDto(), todayIso);
+  return statementDocument(to, owed, settingsDto(), guernseyToday());
+}
+
+const guernseyToday = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Guernsey' }).format(new Date());
+
+/** Same as GET /api/invoices/statements: everyone who owes money, by name. */
+function statementList() {
+  const owed = billingRoute(
+    billingCtx(),
+    'GET',
+    ['invoices'],
+    new URLSearchParams({ filter: 'outstanding' }),
+    undefined,
+  ) as InvoiceSummaryDto[];
+  return statementSummaries(owed, guernseyToday());
 }
 
 function route(method: string, path: string, query: URLSearchParams, body: unknown): unknown {
@@ -741,6 +754,10 @@ function route(method: string, path: string, query: URLSearchParams, body: unkno
   }
   if (method === 'GET' && a === 'invoices' && id === 'statement' && seg[3] === 'document')
     return statementFor(sub!);
+  if (method === 'GET' && a === 'invoices' && id === 'statements') {
+    if (!sub) return statementList();
+    if (sub === 'documents') return statementList().map((r) => statementFor(r.customerId));
+  }
   if (
     method === 'GET' &&
     sub === 'document' &&

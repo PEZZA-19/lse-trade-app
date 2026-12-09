@@ -48,6 +48,9 @@ const SupplierScreen = lazy(() =>
 const SuppliersScreen = lazy(() =>
   import('./screens/bills/SuppliersScreen').then((m) => ({ default: m.SuppliersScreen })),
 );
+const StatementsScreen = lazy(() =>
+  import('./screens/invoices/StatementsScreen').then((m) => ({ default: m.StatementsScreen })),
+);
 const StatementScreen = lazy(() =>
   import('./screens/bills/StatementScreen').then((m) => ({ default: m.StatementScreen })),
 );
@@ -133,6 +136,7 @@ export function App() {
           <Route path="team-time/:userId" element={<MyTimeScreen key="person" />} />
           <Route path="calendar" element={<CalendarScreen />} />
           <Route path="invoices" element={<InvoicesScreen />} />
+          <Route path="invoices/statements" element={<StatementsScreen />} />
           <Route path="invoices/:id" element={<InvoiceScreen />} />
           <Route path="price-list" element={<PriceListScreen />} />
           <Route path="price-list/:id" element={<PriceItemScreen />} />

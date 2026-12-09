@@ -41,6 +41,7 @@ export function InvoicesScreen() {
   const list = useInvoices(filter);
   const items = list.data ?? [];
   const owed = items.reduce((a, i) => a + (i.status === 'draft' ? 0 : i.balancePence), 0);
+  const unpaidView = filter === 'outstanding' || filter === 'overdue';
   return (
     <Page title="Invoices" back={{ label: 'More', to: '/more' }}>
       <Segmented label="Show" value={filter} onChange={setFilter} options={FILTERS} />
@@ -56,54 +57,69 @@ export function InvoicesScreen() {
       ) : items.length === 0 ? (
         <EmptyState icon={<IconQuotes />} title="No invoices" message={EMPTY[filter]} />
       ) : (
-        <Section
-          footer={
-            filter === 'outstanding' || filter === 'overdue'
-              ? `${items.length} ${items.length === 1 ? 'invoice' : 'invoices'} · ${formatPence(owed)} owed`
-              : `${items.length} ${items.length === 1 ? 'invoice' : 'invoices'}`
-          }
-        >
-          <List label="Invoices">
-            {items.map((i) => {
-              const st = INVOICE_STATUS[i.displayStatus];
-              return (
-                <li key={i.id}>
+        <>
+          {unpaidView && (
+            <Section>
+              <List label="Statements">
+                <li>
                   <LinkRow
-                    to={`/invoices/${i.id}`}
-                    title={
-                      <>
-                        {i.number ? `Invoice ${i.number}` : `Draft · job ${i.jobNumber}`}
-                        <span style={{ color: 'var(--label-2)', fontWeight: 400 }}>
-                          {' '}
-                          · {i.customerName}
-                        </span>
-                      </>
-                    }
-                    sub={
-                      <>
-                        <Pill tone={st.tone}>{st.label}</Pill> {i.jobTitle} · {dueLabel(i)}
-                      </>
-                    }
-                    meta={
-                      <span className="num" style={{ textAlign: 'right' }}>
-                        {formatPence(
-                          i.status === 'paid' || i.status === 'draft'
-                            ? i.totalPence
-                            : i.balancePence,
-                        )}
-                        {i.status === 'part_paid' && (
-                          <span className="row__sub" style={{ display: 'block' }}>
-                            of {formatPence(i.totalPence)}
-                          </span>
-                        )}
-                      </span>
-                    }
+                    to="/invoices/statements"
+                    title="Statements for Everyone"
+                    sub="A statement for each customer who owes you, to share or print"
                   />
                 </li>
-              );
-            })}
-          </List>
-        </Section>
+              </List>
+            </Section>
+          )}
+          <Section
+            footer={
+              unpaidView
+                ? `${items.length} ${items.length === 1 ? 'invoice' : 'invoices'} · ${formatPence(owed)} owed`
+                : `${items.length} ${items.length === 1 ? 'invoice' : 'invoices'}`
+            }
+          >
+            <List label="Invoices">
+              {items.map((i) => {
+                const st = INVOICE_STATUS[i.displayStatus];
+                return (
+                  <li key={i.id}>
+                    <LinkRow
+                      to={`/invoices/${i.id}`}
+                      title={
+                        <>
+                          {i.number ? `Invoice ${i.number}` : `Draft · job ${i.jobNumber}`}
+                          <span style={{ color: 'var(--label-2)', fontWeight: 400 }}>
+                            {' '}
+                            · {i.customerName}
+                          </span>
+                        </>
+                      }
+                      sub={
+                        <>
+                          <Pill tone={st.tone}>{st.label}</Pill> {i.jobTitle} · {dueLabel(i)}
+                        </>
+                      }
+                      meta={
+                        <span className="num" style={{ textAlign: 'right' }}>
+                          {formatPence(
+                            i.status === 'paid' || i.status === 'draft'
+                              ? i.totalPence
+                              : i.balancePence,
+                          )}
+                          {i.status === 'part_paid' && (
+                            <span className="row__sub" style={{ display: 'block' }}>
+                              of {formatPence(i.totalPence)}
+                            </span>
+                          )}
+                        </span>
+                      }
+                    />
+                  </li>
+                );
+              })}
+            </List>
+          </Section>
+        </>
       )}
     </Page>
   );

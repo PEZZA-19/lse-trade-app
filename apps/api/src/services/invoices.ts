@@ -98,6 +98,7 @@ function toSummary(r: InvoiceRow, todayIso: string): InvoiceSummaryDto {
     jobId: r.jobId,
     jobNumber: r.jobNumber,
     jobTitle: r.jobTitle,
+    customerId: r.customerId,
     customerName: r.customerName,
     status: r.status,
     displayStatus: displayStatus(r, todayIso),

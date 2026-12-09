@@ -749,6 +749,22 @@ export function createApp(deps: AppDeps) {
     );
     return c.json(await c.var.tx((tx) => invoices.listInvoices(tx, q)));
   });
+  // Statements for everyone who owes money (before /api/invoices/:id so "statements" isn't an id).
+  app.get('/api/invoices/statements', async (c) =>
+    c.json(await c.var.tx((tx) => documents.statementList(tx))),
+  );
+  app.get('/api/invoices/statements/documents', async (c) =>
+    c.json(await c.var.tx((tx) => documents.allStatementDocs(tx))),
+  );
+  app.get('/api/invoices/statements/pdf', async (c) => {
+    const r = await c.var.tx((tx) => documents.allStatementsPdf(tx));
+    if (!r.count) throw new AppError(422, 'nothing_owed', 'Nobody owes you anything right now.');
+    return c.body(r.bytes as unknown as ArrayBuffer, 200, {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(r.fileName)}`,
+      'Cache-Control': 'private, no-store',
+    });
+  });
   app.get('/api/jobs/:id/invoicing', async (c) => {
     const id = uuidParam(c);
     return c.json(await c.var.tx((tx) => invoices.jobInvoicing(tx, id)));
