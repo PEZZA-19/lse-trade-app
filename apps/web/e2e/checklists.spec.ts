@@ -41,6 +41,25 @@ test('save a checklist, then add it to a job in one tap', async ({ page }) => {
     await expect(page.getByRole('list', { name: 'Checklist' }).getByRole('checkbox')).toHaveCount(
       3,
     );
+
+    // Deleting a saved checklist asks first; Back keeps it.
+    await page.goto('/checklists');
+    await page.getByRole('button', { name: new RegExp('PAT testing ' + stamp) }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit Checklist' });
+    await edit.getByRole('button', { name: 'Delete Checklist…' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Delete Checklist' });
+    await expect(confirm.getByText(/already added to jobs stay/)).toBeVisible();
+    await confirm.getByRole('button', { name: 'Back' }).click();
+    await expect(edit).toBeVisible();
+    await edit.getByRole('button', { name: 'Delete Checklist…' }).click();
+    await confirm.getByRole('button', { name: 'Delete Checklist' }).click();
+    await expect(page.getByText('Deleted “PAT testing ' + stamp + '”')).toBeVisible();
+    await expect(page.getByText('No saved checklists yet')).toBeVisible();
+    // The job keeps the three items that came from it.
+    await page.goto('/jobs/' + job.id);
+    await expect(page.getByRole('list', { name: 'Checklist' }).getByRole('checkbox')).toHaveCount(
+      3,
+    );
   } finally {
     // Straight to the API (not through the page), with a short limit: if the test already timed
     // out and its page is being closed, a cleanup through page.request fails too and its error
