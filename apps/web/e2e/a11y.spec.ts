@@ -109,5 +109,10 @@ test('no accessibility failures in the common sheets', async ({ page }) => {
   await imp.getByRole('button', { name: 'Preview' }).click();
   await expect(imp.getByText('Nothing is saved yet')).toBeVisible();
   await check('Customers › Import preview');
+  // Stock on a price list item (nothing is saved).
+  await page.goto('/price-list');
+  await page.getByRole('link', { name: /20mm SWA gland kit/ }).click();
+  await page.getByRole('button', { name: /(Track|Change) Stock…/ }).click();
+  await check('Price item › Stock');
   expect(failures, failures.join('\n')).toEqual([]);
 });
