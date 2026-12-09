@@ -12,6 +12,7 @@ test('Settings › Download All Data saves one ZIP of spreadsheets', async ({ pa
     /^Little Sark Electric data \d{4}-\d{2}-\d{2}\.zip$/,
   );
   await expect(page.getByText(/^Saved Little Sark Electric data/)).toBeVisible();
+  await expect(page.getByText(/Last downloaded .+ by /)).toBeVisible();
   const files = readStoredZip(new Uint8Array(readFileSync(await download.path())));
   const names = files.map((f) => f.name.split('/').pop());
   expect(names).toEqual(

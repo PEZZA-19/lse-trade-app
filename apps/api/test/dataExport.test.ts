@@ -52,3 +52,16 @@ describe('download all data (M10 takeaway)', () => {
     }
   });
 });
+
+describe('when all the data was last downloaded', () => {
+  it('is empty until the owner downloads, then shows when and who; owner only', async () => {
+    const c = await client();
+    expect((await c.req('GET', '/api/data-export/last')).body).toBeNull();
+    await c.session.request('GET', '/api/data-export');
+    const last = (await c.req('GET', '/api/data-export/last')).body;
+    expect(last.byName).toBe('Test Owner');
+    expect(Math.abs(Date.parse(last.at) - Date.now())).toBeLessThan(60_000);
+    const staff = await clientFor(await addMember(c.tenantId, 'staff'), c);
+    expect((await staff.req('GET', '/api/data-export/last')).status).toBe(403);
+  });
+});

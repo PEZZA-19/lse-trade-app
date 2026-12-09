@@ -11,7 +11,8 @@ import {
   type SettingsUpdate,
 } from '@lse/shared';
 import { useMemo, useState, type FormEvent } from 'react';
-import { ApiError } from '../api/client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, ApiError } from '../api/client';
 import {
   useReadiness,
   useAccess,
@@ -28,6 +29,7 @@ import { SaveStatus } from '../components/SaveStatus';
 import { JobStagesSection } from './JobStagesSection';
 import { AccessSection, TeamSection } from './TeamSection';
 import { useSync } from '../offline';
+import { formatDateTime } from './syncFormat';
 import {
   Button,
   KeyValueRow,
@@ -542,7 +544,14 @@ function DataExportSection() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (session.data?.role !== 'owner' || import.meta.env.VITE_DEMO === '1') return null;
+  const owner = session.data?.role === 'owner' && import.meta.env.VITE_DEMO !== '1';
+  const qc = useQueryClient();
+  const last = useQuery({
+    queryKey: ['data-export-last'],
+    queryFn: () => api<{ at: string; byName: string | null } | null>('GET', '/data-export/last'),
+    enabled: owner,
+  });
+  if (!owner) return null;
   const download = async () => {
     setBusy(true);
     setError(null);
@@ -572,6 +581,7 @@ function DataExportSection() {
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
         toast.show('Saved ' + name);
       }
+      void qc.invalidateQueries({ queryKey: ['data-export-last'] });
     } catch (e) {
       setError(
         e instanceof TypeError
@@ -585,7 +595,15 @@ function DataExportSection() {
   return (
     <Section
       header="Your data"
-      footer="Everything in the app (customers, jobs, quotes, invoices, payments, bills, time and more) as spreadsheet files in one ZIP. Yours to keep or take elsewhere at any time."
+      footer={
+        'Everything in the app (customers, jobs, quotes, invoices, payments, bills, time and more) as spreadsheet files in one ZIP. Yours to keep or take elsewhere at any time.' +
+        (last.data
+          ? ' Last downloaded ' +
+            formatDateTime(last.data.at) +
+            (last.data.byName ? ' by ' + last.data.byName : '') +
+            '.'
+          : '')
+      }
     >
       {error && (
         <p className="field-error" role="alert">

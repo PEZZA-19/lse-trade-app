@@ -132,3 +132,18 @@ export async function exportAll(
   await audit(tx, auth, 'data.export', 'tenant', auth.tenantId, { files: files.length });
   return { bytes, fileName: folder + '.zip', files: files.length };
 }
+
+/** When the owner last took a full copy, and who (null: never). */
+export async function lastExport(
+  tx: Tx,
+  auth: Auth,
+): Promise<{ at: string; byName: string | null } | null> {
+  if (auth.role !== 'owner')
+    throw new AppError(403, 'forbidden', 'Only the business owner can download all the data');
+  const [r] = await tx<{ at: Date; byName: string | null }[]>`
+    SELECT a.created_at AS at, u.name AS by_name
+      FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
+     WHERE a.action = 'data.export'
+     ORDER BY a.created_at DESC LIMIT 1`;
+  return r ? { at: new Date(r.at).toISOString(), byName: r.byName } : null;
+}

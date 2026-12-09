@@ -330,6 +330,9 @@ export function createApp(deps: AppDeps) {
       'Cache-Control': 'private, no-store',
     });
   });
+  app.get('/api/data-export/last', async (c) =>
+    c.json(await c.var.tx((tx) => dataExport.lastExport(tx, c.var.auth))),
+  );
   app.get('/api/settings/readiness', async (c) =>
     c.json(await c.var.tx((tx) => settings.getReadiness(tx))),
   );
