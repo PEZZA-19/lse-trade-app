@@ -1977,7 +1977,9 @@ select.field__input {
   min-width: 20px;
   padding: 0 6px;
   border-radius: 10px;
-  background: var(--red, #ff3b30);
+  /* Apple's higher-contrast red: white count text reads at 5.6:1 in light and dark mode
+     (the dark-mode system red gave only 3.4:1 on the tab bar badge). */
+  background: #d70015;
   color: #fff;
   font-size: 0.75rem;
   font-weight: 600;
